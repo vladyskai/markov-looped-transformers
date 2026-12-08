@@ -90,7 +90,9 @@ def analyse(sweep: str, job: str):
 
 def main():
     sweep, jobs = sys.argv[1], sys.argv[2:]
-    for j in jobs:
+    from .aggregate import main as refresh_summary
+    refresh_summary()  # the selected learning rates (best.parquet) must reflect the results currently on disk
+    for j in jobs or sorted(p.parent.name for p in (ROOT / "results" / sweep).glob("*/final.json")):  # default: every job
         print(f"== {sweep}/{j}", flush=True)
         analyse(sweep, j)
 

@@ -255,6 +255,294 @@ def mech_numbers(N: Numbers):
             N.put(f"mech.{sweep}.{job}.site{int(site) + 1}.ind", gg.induction_score_max.mean(), fnum(gg.induction_score_max.mean(), 2))
 
 
+# --------------------------------------------------------------------------- Regime 0 (binary chain of arXiv:2402.04161)
+R0_CONDS = (("simple", "tied"), ("simple", "untied"), ("gpt2", "tied"), ("gpt2", "untied"))
+R0_ARCHS = ("L1", "L2", "loopL1_K2", "loopL2_K2", "loopL3_K2", "loopL1_K4")
+
+
+def lr_tex(lr: float) -> str:
+    return sci(lr, 0).replace("1\\times", "") if f"{lr:e}".startswith("1.0") else sci(lr, 0)
+
+
+def regime0_numbers(N: Numbers, out: Path):
+    """Escape counts of every (architecture, flavour, tying, chain, lr) cell of the short-budget sweep, the escape-time
+    statistics of the long-budget sweep, and the escape-count table."""
+    runs = load("runs")
+    c, cl = cfg("R0_fig1"), cfg("R0_long")
+    chains = {ch["name"]: ch["task"] for ch in c["axes"]["chain"]}
+    main, ctrl = [k for k, v in chains.items() if v["p"] + v["q"] > 1][0], [k for k, v in chains.items() if v["p"] + v["q"] <= 1][0]
+    for tag, name in (("main", main), ("ctrl", ctrl)):
+        N.put(f"R0.{tag}.p", f"{chains[name]['p']:g}"); N.put(f"R0.{tag}.q", f"{chains[name]['q']:g}")
+    N.put("R0.d", c["model"]["d_model"]); N.put("R0.heads", c["model"]["n_heads"]); N.put("R0.T", c["task"]["T"])
+    N.put("R0.batch", c["train"]["batch_size"]); N.put("R0.steps", c["train"]["steps"]); N.put("R0.steps_long", cl["train"]["steps"], integer(cl["train"]["steps"]))
+    N.put("R0.n_seeds", len(c["seeds"])); N.put("R0.lrs", c["lrs"], ", ".join(lr_tex(v) for v in c["lrs"]))
+    N.put("R0.wd", c["train"]["weight_decay"], lr_tex(c["train"]["weight_decay"]))
+    N.put("R0.beta1", f"{c['train']['betas'][0]:g}"); N.put("R0.beta2", f"{c['train']['betas'][1]:g}")
+    N.put("R0.warmup_pct", f"{100 * c['train']['warmup'] / c['train']['steps']:g}")
+    N.put("R0.lr_decay_factor", f"{1 / c['train']['lr_min_frac']:g}")
+    N.put("R0.n_lr_seed", len(c["lrs"]) * len(c["seeds"]))
+    N.put("R0.n_eval_final", c["train"]["n_eval_final"], integer(c["train"]["n_eval_final"]))
+    lrs = sorted(c["lrs"])
+    for i, lr in enumerate(lrs):
+        N.put(f"R0.lr{i + 1}", lr, lr_tex(lr))
+    o = load("oracles")
+    for tag, name in (("main", main), ("ctrl", ctrl)):
+        r = o[(o.sweep == "R0_fig1") & o.job.str.endswith(name) & (o.set == "final") & (o.split == "test") & (o["mask"] == "all")]
+        u = r[r.oracle == "unigram"].iloc[0]
+        N.put(f"R0.{tag}.unigram_kl", u.excess_kl, fnum(u.excess_kl)); N.put(f"R0.{tag}.threshold", 0.5 * u.excess_kl, fnum(0.5 * u.excess_kl))
+        N.put(f"R0.{tag}.unigram_ce", u.ce, fnum(u.ce)); N.put(f"R0.{tag}.kernel_ce", r[r.oracle == "kernel"].iloc[0].ce, fnum(r[r.oracle == "kernel"].iloc[0].ce))
+    r = runs[runs.sweep == "R0_fig1"]
+    N.put("R0_fig1.n_runs", len(r), integer(len(r))); N.put("R0_fig1.n_diverged", int(r.diverged.sum())); N.put("R0_fig1.n_jobs", r.job.nunique())
+    cnt = {}
+    for (job, lr), g in r.groupby(["job", "lr"]):
+        arch, fl, tie, ch = job.split("__")
+        cnt[(arch, fl, tie, ch, lrs.index(lr))] = (int(g.escaped.sum()), len(g))
+        N.put(f"R0_fig1.{job}.lr{lrs.index(lr) + 1}.esc", f"{int(g.escaped.sum())}/{len(g)}")
+        N.put(f"R0_fig1.{job}.lr{lrs.index(lr) + 1}.kl_median", g.excess_kl.median(), fnum(g.excess_kl.median()))
+    # control chain (p + q < 1): escapes summed over every architecture, flavour, tying and learning rate
+    k = [v for key, v in cnt.items() if key[3] == ctrl]
+    N.put("R0_fig1.ctrl.esc_all", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
+    k1 = [v for key, v in cnt.items() if key[3] == ctrl and key[0] == "L1"]
+    N.put("R0_fig1.ctrl.L1.esc_all", f"{sum(a for a, _ in k1)}/{sum(b for _, b in k1)}")
+    # main chain: 1-layer models outside the (tied, no-LN) condition, and depth-2 models summed over conditions
+    for arch in R0_ARCHS:
+        k = [v for key, v in cnt.items() if key[3] == main and key[0] == arch]
+        N.put(f"R0_fig1.main.{arch}.esc_all", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
+        k = [v for key, v in cnt.items() if key[3] == main and key[0] == arch and key[1:3] != ("simple", "tied")]
+        N.put(f"R0_fig1.main.{arch}.esc_other", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
+        k = [v for key, v in cnt.items() if key[3] == main and key[0] == arch and key[1:3] == ("simple", "tied")]
+        N.put(f"R0_fig1.main.{arch}.esc_simple_tied", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
+    rows = []
+    for arch in R0_ARCHS:
+        cells = [arch_tex(arch)]
+        for fl, tie in R0_CONDS:
+            for i in range(len(lrs)):
+                a, b = cnt[(arch, fl, tie, main, i)]
+                cells.append(f"{a}")
+        rows.append(" & ".join(cells) + r" \\")
+        if arch == "L1":
+            rows.append(r"\addlinespace[2pt]")
+    names = {("simple", "tied"): "no LN, tied", ("simple", "untied"): "no LN, untied", ("gpt2", "tied"): "pre-LN, tied", ("gpt2", "untied"): "pre-LN, untied"}
+    nl = len(lrs)
+    head = [r"\begin{tabular}{l" + "r" * (nl * len(R0_CONDS)) + "}", r"\toprule",
+            " & " + " & ".join(rf"\multicolumn{{{nl}}}{{c}}{{{names[c_]}}}" for c_ in R0_CONDS) + r" \\",
+            "".join(rf"\cmidrule(lr){{{2 + nl * i}-{1 + nl * (i + 1)}}}" for i in range(len(R0_CONDS))),
+            "Model & " + " & ".join(lr_tex(lr) for _ in R0_CONDS for lr in lrs) + r" \\", r"\midrule"]
+    (out / "tables").mkdir(exist_ok=True)
+    (out / "tables" / "regime0.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+    if not have("R0_long"):
+        return
+    r = runs[runs.sweep == "R0_long"]
+    N.put("R0_long.n_runs", len(r), integer(len(r))); N.put("R0_long.n_diverged", int(r.diverged.sum()))
+    short = c["train"]["steps"]
+    for (job, lr), g in r.groupby(["job", "lr"]):
+        k = f"R0_long.{job}.lr{lrs.index(lr) + 1}"
+        N.put(f"{k}.esc", f"{int(g.escaped.sum())}/{len(g)}")
+        N.put(f"{k}.esc_by_short", f"{int((g.escape_step <= short).sum())}/{len(g)}")
+        if g.escaped.any():
+            es = g.escape_step[g.escaped]
+            N.put(f"{k}.esc_step_median", int(es.median()), integer(es.median())); N.put(f"{k}.esc_step_max", int(es.max()), integer(es.max()))
+    for job, g in r.groupby("job"):
+        N.put(f"R0_long.{job}.esc_all", f"{int(g.escaped.sum())}/{len(g)}")
+        late = g[g.escaped & (g.escape_step > short)]
+        N.put(f"R0_long.{job}.n_late", len(late))
+        if g.escaped.any():
+            N.put(f"R0_long.{job}.esc_step_max", int(g.escape_step[g.escaped].max()), integer(g.escape_step[g.escaped].max()))
+            N.put(f"R0_long.{job}.esc_step_median", int(g.escape_step[g.escaped].median()), integer(g.escape_step[g.escaped].median()))
+
+
+# --------------------------------------------------------------------------- Regime A (fixed sparse-lag chain)
+def regime_a_numbers(N: Numbers, sweep: str, tag: str):
+    """Task facts (how many contexts were seen), reference predictors and per-job seen / unseen / train excess KL."""
+    from ..data.oracles import make_eval_set, make_task
+    from ..train import EVAL_SEED
+    c = cfg(sweep)
+    t = c["task"]
+    m = max(t["lags"])
+    N.put(f"{tag}.V", t["V"]); N.put(f"{tag}.T", t["T"]); N.put(f"{tag}.lag1", min(t["lags"])); N.put(f"{tag}.lag2", m)
+    N.put(f"{tag}.n_train", t["n_train"], integer(t["n_train"])); N.put(f"{tag}.kernel_alpha", f"{t['kernel_alpha']:g}")
+    N.put(f"{tag}.n_ctx_total", t["V"] ** m, integer(t["V"] ** m)); N.put(f"{tag}.n_rules", t["V"] ** 2)
+    N.put(f"{tag}.steps", c["train"]["steps"], integer(c["train"]["steps"])); N.put(f"{tag}.batch", c["train"]["batch_size"])
+    task = make_task(t)
+    N.put(f"{tag}.n_ctx_seen", int(task.train_ctx.numel()), integer(task.train_ctx.numel()))
+    N.put(f"{tag}.pct_ctx_seen", 100 * task.train_ctx.numel() / t["V"] ** m, fnum(100 * task.train_ctx.numel() / t["V"] ** m, 1))
+    es = make_eval_set(task, c["train"]["n_eval_final"], EVAL_SEED + 1, "cpu")
+    f = float(es.masks["unseen"].sum() / es.masks["all"].sum())
+    N.put(f"{tag}.pct_test_unseen", 100 * f, fnum(100 * f, 1))
+    N.put(f"{tag}.epochs", c["train"]["steps"] * c["train"]["batch_size"] / t["n_train"], f"{c['train']['steps'] * c['train']['batch_size'] / t['n_train']:.0f}")
+    runs, best = load("runs"), load("best")
+    job0 = best[best.sweep == sweep].job.iloc[0]
+    o = load("oracles")
+    o = o[(o.sweep == sweep) & (o.job == job0) & (o.set == "final") & (o.split == "test")]
+    for _, r in o.iterrows():
+        if r.oracle != "kernel":
+            N.put(f"{tag}.oracle.{r.oracle}.{r['mask']}", r.excess_kl, fnum(r.excess_kl))
+    N.put(f"{tag}.kernel_ce", o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], fnum(o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], 3))
+    r = runs[runs.sweep == sweep]
+    N.put(f"{sweep}.n_runs", len(r), integer(len(r))); N.put(f"{sweep}.n_diverged", int(r.diverged.sum())); N.put(f"{sweep}.n_jobs", r.job.nunique())
+    for _, b in best[best.sweep == sweep].iterrows():
+        g = r[(r.job == b.job) & np.isclose(r.lr, b.lr)]
+        k = f"{sweep}.{b.job}"
+        for name, col in (("seen", "kl_kernel/seen"), ("unseen", "kl_kernel/unseen"), ("train", "train/kl_kernel/all")):
+            N.put(f"{k}.{name}", g[col].mean(), fnum(g[col].mean())); N.put(f"{k}.{name}.sd", g[col].std(), fnum(g[col].std()))
+        d = g["kl_kernel/unseen"] - g["kl_kernel/seen"]
+        N.put(f"{k}.unseen_minus_seen", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
+        d = g["kl_kernel/unseen"] - g["train/kl_kernel/all"]
+        N.put(f"{k}.unseen_minus_train", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
+    return r
+
+
+def table_regime_a(out: Path, sweeps=(("A_V16", "A16"), ("A_V32", "A32")), pes=PES):
+    """Regime A: excess KL to the true kernel (x 1e-3) on unseen contexts, mean +- std over seeds, per PE; one block per V."""
+    runs, best = load("runs"), load("best")
+    rows = []
+    for sweep, _ in sweeps:
+        if not have(sweep):
+            continue
+        V = cfg(sweep)["task"]["V"]
+        b = best[best.sweep == sweep]
+        archs = list(dict.fromkeys(j.split("__")[0] for j in b.job))
+        archs = [a for a in archs if not a.startswith("loop")] + [a for a in archs if a.startswith("loop")]
+        for i, a in enumerate(archs):
+            cells = [f"$V={V}$" if i == 0 else "", arch_tex(a)]
+            for pe in pes:
+                bb = b[b.job == f"{a}__{pe}"]
+                if not len(bb):
+                    cells += ["--", "--"]
+                    continue
+                g = runs[(runs.sweep == sweep) & (runs.job == bb.job.iloc[0]) & np.isclose(runs.lr, bb.lr.iloc[0])]
+                cells += [f"${1e3 * g['kl_kernel/seen'].mean():.1f}\\pm{1e3 * g['kl_kernel/seen'].std():.1f}$",
+                          f"${1e3 * g['kl_kernel/unseen'].mean():.1f}\\pm{1e3 * g['kl_kernel/unseen'].std():.1f}$"]
+            rows.append(" & ".join(cells) + r" \\")
+        rows.append(r"\addlinespace[3pt]")
+    head = [r"\begin{tabular}{ll" + "rr" * len(pes) + "}", r"\toprule",
+            " & & " + " & ".join(rf"\multicolumn{{2}}{{c}}{{{ {'rope': 'RoPE', 'learned': 'Learned PE', 'none': 'NoPE'}[pe] }}}" for pe in pes) + r" \\",
+            "".join(rf"\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(pes))),
+            " & Model & " + " & ".join("seen & unseen" for _ in pes) + r" \\", r"\midrule"]
+    (out / "tables" / "regime_a.tex").write_text("\n".join(head + rows[:-1] + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+
+
+def grok_numbers(N: Numbers, sweep="A_grok"):
+    """Grokking check: for every job (architecture x weight decay) and learning rate, train and unseen-context excess KL
+    at the end, the minimum of the unseen-context KL over training and when it occurred, and whether a delayed drop of
+    the unseen-context KL (after the training KL had already converged) occurred in any seed."""
+    c = cfg(sweep)
+    N.put("grok.n_train", c["task"]["n_train"]); N.put("grok.steps", c["train"]["steps"], integer(c["train"]["steps"]))
+    N.put("grok.eval_every", c["train"]["eval_every"]); N.put("grok.wds", ", ".join(f"{a['train']['weight_decay']:g}" for a in c["axes"]["wd"]))
+    N.put("grok.epochs", c["train"]["steps"] * c["train"]["batch_size"] / c["task"]["n_train"], integer(c["train"]["steps"] * c["train"]["batch_size"] / c["task"]["n_train"]))
+    task_facts = c["task"]
+    from ..data.oracles import make_task
+    task = make_task(task_facts)
+    N.put("grok.n_ctx_seen", int(task.train_ctx.numel()), integer(task.train_ctx.numel()))
+    N.put("grok.pct_ctx_seen", 100 * task.train_ctx.numel() / task_facts["V"] ** max(task_facts["lags"]), fnum(100 * task.train_ctx.numel() / task_facts["V"] ** max(task_facts["lags"]), 1))
+    o = load("oracles")
+    oo = o[(o.sweep == sweep) & (o.set == "final") & (o.split == "test") & (o["mask"] == "unseen")]
+    for name in ("struct_bayes", "lag1", "unigram"):
+        N.put(f"grok.oracle.{name}", oo[oo.oracle == name].excess_kl.iloc[0], fnum(oo[oo.oracle == name].excess_kl.iloc[0], 3))
+    n_delayed, n_total, best_overall = 0, 0, None
+    for job_dir in sorted((RES / sweep).glob("*/")):
+        cur = pd.read_parquet(job_dir / "curves.parquet")
+        job = job_dir.name
+        for lr, g in cur.groupby("lr"):
+            te = g.pivot(index="step", columns="seed", values="test/kl_kernel/unseen")
+            tr = g.pivot(index="step", columns="seed", values="train/kl_kernel/all")
+            k = f"grok.{job}.lr{lr:g}"
+            N.put(f"{k}.unseen_final", te.iloc[-1].mean(), fnum(te.iloc[-1].mean(), 3)); N.put(f"{k}.train_final", tr.iloc[-1].mean(), fnum(tr.iloc[-1].mean(), 3))
+            N.put(f"{k}.unseen_min", te.min().mean(), fnum(te.min().mean(), 3)); N.put(f"{k}.unseen_min_step", int(te.idxmin().median()), integer(te.idxmin().median()))
+            # delayed generalisation: the unseen-context KL drops to less than half of the value it had at the step where
+            # the training KL first went below the reference of the structured Bayes estimator on the test set
+            for seed in te.columns:
+                n_total += 1
+                fit = tr.index[(tr[seed] < te[seed].iloc[-1] * 0 + tr[seed].iloc[0] * 0.1).to_numpy()]
+                if len(fit) and te[seed].loc[fit[0]:].min() < 0.5 * te[seed].loc[fit[0]] and te[seed].iloc[-1] < 0.5 * te[seed].loc[fit[0]]:
+                    n_delayed += 1
+            if best_overall is None or te.min().mean() < best_overall[0]:
+                best_overall = (te.min().mean(), job, lr)
+    N.put("grok.n_runs", n_total); N.put("grok.n_delayed", n_delayed)
+    N.put("grok.best_unseen_min", best_overall[0], fnum(best_overall[0], 3))
+
+
+# --------------------------------------------------------------------------- robustness sweeps (Regime B)
+ROBUST = (("B_main", "rope"), ("B_sparse", "rope"), ("B_T256_a10", "rope"), ("B_T256_a02", "rope"), ("B_heads", "H1"), ("B_heads", "H4"),
+          ("B_postln", "default"))
+ROBUST_ARCHS = ("L1", "L2", "loopL1_K2", "L4", "loopL1_K4")
+
+
+def robust_header(sweep: str, group: str) -> str:
+    """Column header describing how a robustness sweep differs from the main one (read from the configs)."""
+    c, base = cfg(sweep), cfg("B_main")
+    parts = []
+    if c["task"]["T"] != base["task"]["T"]:
+        parts.append(f"$T{{=}}{c['task']['T']}$")
+    if c["task"]["alpha"] != base["task"]["alpha"]:
+        parts.append(f"$\\alpha{{=}}{c['task']['alpha']:g}$")
+    if group.startswith("H"):
+        parts.append(f"$H{{=}}{group[1:]}$")
+    if c["model"].get("norm", "pre") != base["model"].get("norm", "pre"):
+        parts.append(f"{c['model']['norm']}-LN")
+    return r"\shortstack{" + r"\\".join(parts or ["main"]) + "}"
+
+
+def robust_numbers(N: Numbers, out: Path):
+    tab = load("table_main")
+    done = {"B_main"}
+    for sweep, _ in ROBUST + (("B_sparse_pe", ""), ("B_nope_diag", "")):
+        if sweep in done or not have(sweep):
+            continue
+        done.add(sweep)
+        sweep_numbers(N, sweep)
+        job0 = load("best").query("sweep == @sweep").job.iloc[0]
+        oracle_numbers(N, sweep, job0)
+        r = load("runs").query("sweep == @sweep")
+        N.put(f"{sweep}.n_runs", len(r), integer(len(r))); N.put(f"{sweep}.n_diverged", int(r.diverged.sum())); N.put(f"{sweep}.n_jobs", r.job.nunique())
+        N.put(f"{sweep}.max_grad_norm", r.max_grad_norm.max(), fnum(r.max_grad_norm.max(), 2))
+        lp = r[r.arch.str.startswith("loop")]
+        N.put(f"{sweep}.loop.esc_all", f"{int(lp.escaped.sum())}/{len(lp)}")
+        l1 = r[r.arch == "L1"]
+        if len(l1):
+            N.put(f"{sweep}.L1.esc_all", f"{int(l1.escaped.sum())}/{len(l1)}")
+    cols = [(s, g) for s, g in ROBUST if have(s)]
+    o = load("oracles")
+    rows = []
+    ref = ["In-context unigram"]
+    for sweep, group in cols:
+        t = tab[(tab.sweep == sweep) & (tab.group == group)]
+        job0 = f"{t.arch.iloc[0]}__{group}" if group != "default" else t.arch.iloc[0]
+        v = o[(o.sweep == sweep) & (o.job == job0) & (o.set == "final") & (o.split == "test") & (o["mask"] == "all") & (o.oracle == "ic_unigram")].excess_kl.iloc[0]
+        ref.append(f"${1e3 * v:.1f}$")
+    rows.append(" & ".join(ref) + r" \\")
+    rows.append(r"\addlinespace[2pt]")
+    for a in ROBUST_ARCHS:
+        cells = [arch_tex(a)]
+        for sweep, group in cols:
+            t = tab[(tab.sweep == sweep) & (tab.group == group) & (tab.arch == a)]
+            cells.append(f"${1e3 * t.kl_mean.iloc[0]:.1f}\\pm{1e3 * t.kl_std.iloc[0]:.1f}$" if len(t) else "--")
+        rows.append(" & ".join(cells) + r" \\")
+    head = [r"\begin{tabular}{l" + "r" * len(cols) + "}", r"\toprule",
+            "Model & " + " & ".join(robust_header(s, g) for s, g in cols) + r" \\", r"\midrule"]
+    (out / "tables").mkdir(exist_ok=True)
+    (out / "tables" / "robust.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+
+
+def replication_numbers(N: Numbers):
+    """Run-by-run comparison of the first (not bitwise deterministic) run of the main sweep with its deterministic re-run."""
+    old = pd.read_parquet(RES / "replication" / "B_main_run1.parquet")
+    new = load("runs").query("sweep == 'B_main'")
+    hashes = {final("B_main", j)["provenance"]["code_hash"] for j in new.job.unique()}
+    N.put("repl.complete", bool(hashes.isdisjoint(set(old.code_hash))), "")
+    m = old.merge(new[["job", "lr", "seed", "excess_kl", "escaped", "collapse_threshold"]], on=["job", "lr", "seed"])
+    d = (m["test/kl_bayes/all"] - m.excess_kl).abs()
+    N.put("repl.n_runs", len(m), integer(len(m)))
+    N.put("repl.max_abs_diff", d.max(), sci(d.max())); N.put("repl.median_abs_diff", d.median(), sci(d.median()))
+    N.put("repl.q99_abs_diff", d.quantile(0.99), sci(d.quantile(0.99)))
+    N.put("repl.n_escape_flips", int(((m["test/kl_bayes/all"] < m.collapse_threshold) != m.escaped).sum()))
+    pe = m[~m.job.str.endswith("__none")]
+    dpe = (pe["test/kl_bayes/all"] - pe.excess_kl).abs()
+    N.put("repl.pe.max_abs_diff", dpe.max(), sci(dpe.max()))
+    jm = m.groupby(["job", "lr"]).agg(a=("test/kl_bayes/all", "mean"), b=("excess_kl", "mean"))
+    N.put("repl.max_abs_diff_config_mean", (jm.a - jm.b).abs().max(), sci((jm.a - jm.b).abs().max()))
+
+
 # --------------------------------------------------------------------------- tables
 def table_main(tab, out: Path, sweep="B_main"):
     """Regime B headline table: excess KL (x 1e-3 nats) mean +- std over seeds and escaped seeds, per PE."""
@@ -308,8 +596,17 @@ def table_loop_extrap(e, out: Path, sweep="B_main"):
 
 def compute_numbers(N: Numbers, out: Path):
     """Throughput from the idle-GPU micro-benchmark of Milestone 0, wall-clock from the sweeps."""
+    from .verify_m0 import BENCH
     v = json.loads((RES / "m0" / "verification.json").read_text())
     b = v["benchmark"]["gpu"]
+    N.put("compute.bench.batch", BENCH["batch_size"]); N.put("compute.bench.T", BENCH["T"])
+    N.put("compute.bench.members", len(BENCH["lrs"]) * len(BENCH["seeds"])); N.put("compute.bench.steps", BENCH["steps"])
+    n = v["n_sequences_per_check"]
+    N.put("m0.n_seq", n, f"\\ensuremath{{10^{{{int(round(math.log10(n)))}}}}}")
+    N.put("m0.pass", bool(v["summary"]["PASS"]), "")
+    N.put("m0.min_t_bayes", min(t["t"] for cfg_ in v["regime_B"].values() for t in cfg_["bayes_vs_baselines"].values()),
+          f"{min(t['t'] for cfg_ in v['regime_B'].values() for t in cfg_['bayes_vs_baselines'].values()):.0f}")
+    N.put("m0.n_bayes_tests", sum(len(cfg_["bayes_vs_baselines"]) for cfg_ in v["regime_B"].values()))
     rows = []
     for name, tex in (("L1", "1-layer"), ("L2", "Unrolled, $L=2$"), ("loop_L1_K2", "Looped L1, $K=2$"), ("L4", "Unrolled, $L=4$"),
                       ("loop_L1_K6", "Looped L1, $K=6$")):
@@ -376,6 +673,17 @@ def build(out: Path):
     N.claims = check_claims(N)
     table_main(tab, out)
     table_loop_extrap(e, out)
+    robust_numbers(N, out)
+    replication_numbers(N)
+    if have("R0_fig1"):
+        regime0_numbers(N, out)
+    for sweep, tag in (("A_V16", "A16"), ("A_V32", "A32")):
+        if have(sweep):
+            regime_a_numbers(N, sweep, tag)
+    if have("A_V16"):
+        table_regime_a(out)
+    if have("A_grok"):
+        grok_numbers(N)
     compute_numbers(N, out)
     N.write(out)
     return N

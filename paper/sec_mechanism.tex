@@ -97,8 +97,9 @@ information reconstructed from the causal mask \citep{kazemnejad2023impact}, and
   \centering
   \includegraphics[width=\linewidth]{../figures/fig5_generalisation.pdf}
   \caption{Generalisation beyond the training configuration. \textbf{(a)} Regime A (fixed sparse-lag chain,
-  $V=\res{A_V16.V}$): excess KL to the true kernel on test prefixes whose full order-$m$ context was seen in the
-  training set and on unseen ones. \textbf{(b)} Regime B: looped L1 models (RoPE) trained with $K_{\mathrm{train}}$
+  $V=\res{A16.V}$, \Cref{sec:regimea}): excess KL to the true kernel on test positions whose full order-$m$ context
+  occurs in the training set (open markers) and on positions with unseen contexts (filled), for the $1$-layer,
+  $2$-layer and $K=2$ looped models (colours as in panel c); mean $\pm$ standard deviation over seeds. \textbf{(b)} Regime B: looped L1 models (RoPE) trained with $K_{\mathrm{train}}$
   iterations and evaluated with $K_{\mathrm{test}}$; the large open marker is $K_{\mathrm{test}}=K_{\mathrm{train}}$.
   \textbf{(c)} Regime B: models trained at $T=\res{B.T}$ and evaluated on sequences of length \res{extrap.T_max}, by
   input position. Medians over \res{hp.n_seeds} seeds, bands from minimum to maximum.}

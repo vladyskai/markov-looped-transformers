@@ -1,1 +1,95 @@
-% stub
+\begin{abstract}
+\noindent A single-layer transformer trained on a first-order Markov chain can remain at a solution that predicts the
+unigram distribution, whereas deeper models learn the transition kernel \citep{makkuva2025attention}. We ask
+whether what the deeper model adds is depth as \emph{parameters} or depth as \emph{computation}: does one
+weight-tied block applied $K$ times (a looped transformer) escape the unigram solution, and does it then compute
+as an unrolled $K$-layer transformer does? On in-context Markov chains, with the exact Bayes predictor as
+reference, the $1$-layer model stays at the in-context unigram solution in all \res{B_main.L1.esc_all} runs, and
+for models without positional encodings we prove an information-theoretic floor that trained $1$-layer models
+reach to within $\res{B_main.L1__none.above_floor}$ nats. One block iterated twice escapes in every run and reaches
+an excess KL of \res{B_main.loopL1_K2__rope.kl} nats per token, against \res{B_main.L2__rope.kl} for the $2$-layer
+model with twice the parameters and \res{B_main.L1__rope.kl} for the $1$-layer model with the same parameters
+(paired over seeds, $p\le$ \res{B_main.max_p_looped_vs_L1} for all \res{B_main.n_looped_configs} looped
+configurations). Attention scores and causal ablations show that looped and unrolled models implement the same
+previous-token $\to$ induction composition, but the looped block realises it by \emph{re-using heads in different
+roles at successive iterations}; an explicit two-pass construction shows why weight tying does not obstruct the
+circuit. The equivalence has limits: trained loops are calibrated to their training depth and degrade when run
+for more or fewer iterations, and without positional encodings unrolled models are better at equal compute. On
+the fixed binary chain of \citet{makkuva2025attention} the single-layer unigram solution appears only in the
+weight-tied, normalisation-free setting covered by their theory, where looped and $2$-layer models leave it
+sooner; on a fixed higher-order chain one layer already suffices, so depth is not the bottleneck there.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Markov chains are the simplest sequence models for which ``learning the data distribution'' has an exact meaning,
+and they have become a standard testbed for the optimisation and the mechanisms of transformers.
+\citet{makkuva2025attention} showed that even the first-order binary chain is not trivial: a single-layer
+transformer has a critical point at which it ignores its context and outputs the stationary distribution, with
+weight tying and switching probabilities $p+q>1$ this point is a local minimum, and single-layer models trained by
+gradient descent are observed to stay there, while deeper models are not. When every sequence has its own
+transition kernel, so that the kernel must be inferred in context, the optimal predictor counts the transitions out
+of the current token, and the known way for a transformer to do this is a composition of two attention heads in
+two layers: a previous-token head and an induction head
+\citep{elhage2021mathematical,olsson2022context,edelman2024evolution,nichani2024transformers}. One layer of
+small size provably cannot do it \citep{sanford2024one}.
+
+In both cases the remedy is a second layer, and a second layer brings two things at once: a second step of
+computation and a second set of parameters. Looped (weight-tied, recurrent-depth) transformers separate the two:
+one block is applied $K$ times, with the compute of $K$ layers and the parameters of one
+\citep{dehghani2019universal,giannou2023looped,yang2024looped}. Whether this is enough here is not obvious. The
+two stages of the induction circuit are different functions, attending to a \emph{position} in the first stage and
+to a \emph{content match} in the second, and a tied block has to implement both with the same heads. If the number
+of heads is what limits the circuit, a looped block should need more of them than each layer of an unrolled
+model, or fail. This paper measures what happens.
+
+\paragraph{Questions.} (Q1) Does a looped transformer with the parameter count of a single layer escape the
+unigram solution at which the single layer stays? (Q2) At equal depth $K=L$, how large is the gap between a
+looped and an unrolled model, in loss, in parameters and in compute? (Q3) Is the looped model
+\emph{mechanistically} an unrolled model, i.e.\ does it implement the same circuit, and where does weight tying
+show? (Q4) What does the looped model gain or lose out of distribution: more iterations, longer sequences, unseen
+contexts?
+
+\paragraph{Approach.} We use three data regimes with exact reference predictors (\Cref{sec:setup}): in-context
+Markov chains with a Dirichlet prior on the kernel (Regime B, the main testbed, where the Bayes predictor is
+known in closed form and the excess risk of a model is exactly a KL divergence to it); the fixed binary chain of
+\citet{makkuva2025attention} (Regime 0, a replication of their setting); and a fixed sparse higher-order chain whose
+contexts are mostly unseen in training (Regime A). We compare $1$-layer models, unrolled models with
+$L\in\{2,3,4\}$ layers and looped models with $K\in\{2,3,4,6\}$ iterations in three variants (pure weight tying,
+input injection, step embeddings), with rotary, learned absolute and no positional encodings. Every comparison is
+paired: a seed fixes the initialisation and the training stream for all architectures. All numbers in this paper
+are generated from logged results by a script, and training is bitwise reproducible.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item \textbf{A reference frame for the single-layer limitation} (\Cref{sec:theory}). We show that a one-layer
+  transformer without positional encodings can only compute functions of the current token and the unigram
+  frequencies of its context, derive the resulting information-theoretic floor on its excess risk, and evaluate
+  it numerically (\res{floor.a1.freq.lo}--\res{floor.a1.freq.hi} nats per token in our main setting, against
+  \res{B_main.oracle.ic_unigram} for the in-context unigram predictor). Trained $1$-layer NoPE models sit
+  $\res{B_main.L1__none.above_floor}$ nats above the floor: the limitation is one of the function class, not of
+  optimisation. With positional encodings the $1$-layer model does not do better than
+  \res{B_main.L1.best_run} in any of its runs.
+\item \textbf{Looping removes the limitation at the parameter count of one layer} (\Cref{sec:exp}). Every looped
+  configuration beats the $1$-layer model in every seed, and with positional encodings every looped run escapes
+  the unigram solution (\res{B_main.loop_pe.esc_all} runs). At equal depth the looped and the unrolled model differ
+  by at most \res{B_main.rope.max_abs_gap} nats (RoPE) and \res{B_main.learned.max_abs_gap} nats (learned
+  positions), at one $K$-th of the parameters and identical compute. The result is robust to the prior
+  ($\alpha=\res{B.alpha_sparse}$), the sequence length ($T=\res{B.Tlong}$), the number of heads and the placement
+  of LayerNorm (\Cref{sec:robust}).
+\item \textbf{The same circuit, implemented by role switching} (\Cref{sec:mech}). In both model families a
+  previous-token head at the first block application feeds an induction head at the second; removing either
+  raises the excess KL above that of the unigram predictor, and the induction pattern disappears when only the
+  attention pattern of the previous-token head is disturbed. In the looped block the two roles are separated in
+  time rather than in parameters: at the second iteration the previous-token head itself has become an induction
+  head. A hand-built two-pass block (\Cref{prop:loop}) shows that this is possible because the residual stream
+  records that the first pass has happened.
+\item \textbf{Where looped and unrolled models differ} (\Cref{sec:efficiency,sec:extrap,sec:robust}). Looped models are
+  calibrated to their training depth, they do not behave as fixed-point iterations; without positional encodings
+  unrolled models are better at equal compute at depths $3$ and $4$; and a single head suffices for the looped
+  block only because of role switching, which we test directly.
+\item \textbf{A replication with its boundary conditions} (\Cref{sec:regime0,sec:regimea}). On the binary chain of
+  \citet{makkuva2025attention} we reproduce the single-layer unigram solution exactly where their analysis places
+  it, and we report honestly that on our fixed higher-order chain the $1$-layer model is not limited by depth.
+\end{itemize}

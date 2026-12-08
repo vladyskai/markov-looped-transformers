@@ -1,1 +1,61 @@
-% stub
+% ============================================================================ Discussion
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+\paragraph{Summary.} The single-layer limitation on Markov data has two different sources, and looping addresses
+both without adding parameters. In the in-context regime the limitation is \emph{representational}: one attention
+layer cannot perform the two-hop lookup that the Bayes predictor needs (provably so without positions,
+\Cref{prop:unigram}), and a second pass of the same block can. On the fixed binary chain it is a matter of the
+\emph{optimisation landscape}: the $1$-layer model can represent the kernel, and what holds it back is a long
+plateau at the unigram solution that exists only with tied embeddings and without normalisation; a second pass,
+tied or not, shortens it. In neither case does the remedy require a second set of weights. With respect to the
+questions of \Cref{sec:intro}: (Q1) yes, in every run with positional encodings; (Q2) at equal depth the loss gap
+is below $10^{-3}$ nats with positional encodings, at $1/K$ of the parameters and equal compute; (Q3) the circuit
+is the same composition of a previous-token and an induction head, implemented by re-using heads in different
+roles; (Q4) looped and unrolled models extrapolate alike in length, and looped models do not extrapolate in the
+number of iterations.
+
+\paragraph{Why weight tying costs so little here.} A common intuition is that a tied block must split its head
+budget between the roles needed at different depths. Our measurements point the other way: the roles are needed at
+different \emph{times}, and a head can serve both, because its query--key match is evaluated on a residual stream
+that changes between iterations (\Cref{prop:loop}, \Cref{sec:mech}). The single-head experiments
+(\Cref{sec:robust}) are the direct test of this. What tying does cost is flexibility that the task does not
+reward when positions are available, and does reward when they are not: without positional encodings the
+unrolled model is better at depths $3$ and $4$.
+
+\paragraph{Implications for recurrent-depth language models.} Our results support using recurrence in depth as a
+way to buy multi-hop computation without parameters: an induction circuit, the basic unit of in-context learning,
+forms in a tied block as quickly and as reliably as in a stack. They also show a limit that matters for
+adaptive-depth inference: a block trained with a fixed number of iterations is calibrated to that number, not to a
+fixed point, so running it longer hurts unless the training procedure varies the iteration count
+\citep[as in][]{geiping2025scaling,fan2025looped} or anchors the iteration with input injection
+\citep{bai2019deep,yang2024looped}, which in our experiments slows the degradation but does not remove it.
+
+\paragraph{Limitations.} (i) \emph{Synthetic scope.} The data are first-order chains over $V=\res{B.V}$ symbols (in
+context), a binary chain and one sparse higher-order chain, and the models have width $\res{hp.d}$ and
+$\res{hp.heads}$ heads. The two-hop structure is the simplest instance of composition; tasks that need many distinct
+circuits at once may exhaust a tied block where they would not exhaust a stack, and nothing here measures that.
+(ii) \emph{Statistics.} We use \res{hp.n_seeds} seeds per configuration (\res{R0.n_seeds} in Regime 0); with
+\res{hp.n_seeds} paired seeds an exact permutation test cannot go below $p=2^{-\res{hp.n_seeds}}$, and the smaller
+$p$-values we quote are from $t$-tests and rely on approximate normality of the per-seed differences. Effects of
+the size of the looped--unrolled gap with positional encodings (a few $10^{-4}$ nats) are at the resolution of
+this design. Learning rates are selected among \res{hp.n_lrs} values on a separate evaluation set.
+(iii) \emph{Theory.} The floor of \Cref{cor:floor} covers one-layer models without positional encodings only; for
+one layer with positions we rely on the size lower bound of \citet{sanford2024one} and on experiment. The
+construction of \Cref{prop:loop} is an existence statement for a simplified block (no normalisation, a
+relative-position score); we do not claim that trained models implement it literally, and indeed they spread the
+induction role over both heads. (iv) \emph{Mechanistic analysis.} Role scores and single-component ablations
+identify the two-step composition but not the full algorithm; in particular we have not reverse-engineered how the
+read-out shrinks the empirical transition frequencies towards the prior, nor the weaker circuit of models without
+positional encodings. (v) \emph{Regime A does not discriminate depth.} On the fixed sparse-lag chain a single layer
+with positional encodings reaches the same accuracy as deeper and looped models, so this regime tests generalisation
+to unseen contexts but says nothing about the single-layer limitation; we report it as such rather than tune the
+task until it does.
+
+\paragraph{Reproducibility.} Every number, table and figure in this paper is generated from logged results by
+scripts in the code release, and the build fails if a qualitative statement encoded there stops holding. Training
+is bitwise deterministic: re-running a configuration reproduces its metrics exactly. An earlier, not bitwise
+deterministic run of the complete main sweep (\res{repl.n_runs} runs) serves as an independent replication; its
+per-run excess KL differs from the reported one by at most \res{repl.pe.max_abs_diff} nats for models with
+positional encodings (\res{repl.max_abs_diff} overall, median \res{repl.median_abs_diff}), and no run changes its
+escaped/not-escaped status (\Cref{app:details}).

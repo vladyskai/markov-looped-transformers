@@ -1,0 +1,20 @@
+# Diagnostic for the looped-vs-unrolled gap without positional encodings at depth 4 (B_main, NoPE):
+# is it removed by more heads (H = 4; H = 2 is in B_main) or by longer training (40k steps; 10k in B_main)?
+name: B_nope_diag
+task: {type: icl_markov, V: 3, T: 128, alpha: 1.0}
+model: {d_model: 64, n_heads: 2, mlp_ratio: 4, pos_enc: none}
+train: {steps: 10000, batch_size: 32, eval_every: 100, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
+  n_eval_curve: 512, n_eval_final: 4096}
+lrs: [0.0001, 0.0003, 0.001]
+seeds: [0, 1, 2, 3, 4]
+axes:
+  arch:
+  - name: L4
+    model: {n_layers: 4}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
+  diag:
+  - name: H4
+    model: {n_heads: 4}
+  - name: long
+    train: {steps: 40000}

@@ -31,8 +31,8 @@ iterations to infinity \citep{bai2019deep}. Looped transformers can emulate iter
 \citep{yang2024looped}, implement multi-step gradient descent in context \citep{gatmiry2024can}, improve length
 generalisation when the number of iterations is adapted to the input \citep{fan2025looped}, and nearly match much deeper
 non-looped models on reasoning problems \citep{saunshi2025reasoning}; recurrent-depth language models scale the
-idea up \citep{geiping2025scaling}. What has not been examined is whether looping removes the specific
-single-layer failure on Markov data, and whether the resulting model computes with the same circuit as an
-unrolled one; these are the questions of this paper. Weight tying between embedding and unembedding
+idea up \citep{geiping2025scaling}. To our knowledge it has not been examined whether looping removes the
+specific single-layer failure on Markov data, and whether the resulting model computes with the same circuit as
+an unrolled one; these are the questions of this paper. Weight tying between embedding and unembedding
 \citep{press2017using}, which drives the local minimum of \citet{makkuva2025attention}, is a different kind of
 sharing and is varied separately in Regime 0.

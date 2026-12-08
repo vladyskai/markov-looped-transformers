@@ -221,11 +221,14 @@ def verify_sparse(out, V, lags, seed=0, n_chains=N_SEQ):
 
 
 # --------------------------------------------------------------------------- throughput
+BENCH = {"batch_size": 64, "T": 128, "steps": 300, "lrs": [1e-4, 3e-4, 1e-3], "seeds": [0, 1, 2, 3, 4]}  # micro-benchmark setting
+
+
 def benchmark(out):
-    base = {"task": {"type": "icl_markov", "V": 3, "T": 128, "alpha": 1.0},
-            "train": {"steps": 300, "batch_size": 64, "eval_every": 300, "warmup": 50, "grad_clip": 1.0,
+    base = {"task": {"type": "icl_markov", "V": 3, "T": BENCH["T"], "alpha": 1.0},
+            "train": {"steps": BENCH["steps"], "batch_size": BENCH["batch_size"], "eval_every": BENCH["steps"], "warmup": 50, "grad_clip": 1.0,
                       "n_eval_curve": 64, "n_eval_final": 64},
-            "lrs": [1e-4, 3e-4, 1e-3], "seeds": [0, 1, 2, 3, 4]}
+            "lrs": BENCH["lrs"], "seeds": BENCH["seeds"]}
     archs = {"L1": {"n_layers": 1}, "L2": {"n_layers": 2}, "L4": {"n_layers": 4},
              "loop_L1_K2": {"n_loops": 2, "loop_variant": "L1"}, "loop_L1_K6": {"n_loops": 6, "loop_variant": "L1"}}
     rows = {}
@@ -233,7 +236,7 @@ def benchmark(out):
         torch.cuda.reset_peak_memory_stats()
         r = train_job({**base, "model": {"d_model": 64, "n_heads": 2, **mc}}, None, DEV, verbose=False)
         rows[name] = {"ensemble_steps_per_s": r["steps_per_s"], "member_steps_per_s": r["member_steps_per_s"],
-                      "tokens_per_s": r["member_steps_per_s"] * 64 * 128, "n_params": r["n_params"],
+                      "tokens_per_s": r["member_steps_per_s"] * BENCH["batch_size"] * BENCH["T"], "n_params": r["n_params"],
                       "flops_per_token": r["flops_per_token"], "peak_vram_mb": torch.cuda.max_memory_allocated() / 2 ** 20}
         print(f"  {name}: {r['steps_per_s']:.1f} ensemble-steps/s x 15 members = {r['member_steps_per_s']:.0f} member-steps/s "
               f"({rows[name]['tokens_per_s'] / 1e6:.1f}M tok/s), peak VRAM {rows[name]['peak_vram_mb']:.0f} MB", flush=True)

@@ -48,7 +48,7 @@ def main():
     rows, out = [], {}
     for (sweep, group), g in best.groupby(["sweep", "group"], sort=False):
         g = g.set_index("arch")
-        thr = float(runs[runs.sweep == sweep].collapse_threshold.iloc[0])
+        thr = float(runs[(runs.sweep == sweep) & runs.job.isin(g.job)].collapse_threshold.iloc[0])  # per group: tasks may differ
         out.setdefault(sweep, {})[group] = {"collapse_threshold": thr, "archs": {}}
         base = g.loc["L1"] if "L1" in g.index else None
         for arch, r in g.iterrows():

@@ -89,3 +89,36 @@ A second run "failed" only the throughput criterion because a pilot job was shar
 was repeated on an idle GPU. One reported z-score (13.8 for a Regime A kernel cell) came from
 cells with p ~ 1e-9 where the normal approximation is meaningless; the z-score is now restricted
 to cells with >= 20 expected successes and failures (absolute discrepancies were never affected).
+
+## Interim status (2026-12-08, 13:00) - to be replaced by the final milestone sections
+
+*Run 1 of the main Regime B sweep* (`configs/B_main.yaml`, 48 jobs x 15 members = 720 runs, code hash
+`f60b06787e87f593`, commit a86a583) is complete and analysed (aggregate, stats, extrapolation,
+mechanistic analysis). Headline numbers of run 1 (excess KL to Bayes, nats/token, mean over 5 seeds at
+the selected learning rate; in-context unigram = 0.1271):
+
+| PE | 1-layer | unrolled L=2 | looped L1, K=2 | 1-layer runs escaped | looped runs escaped |
+|---|---|---|---|---|---|
+| RoPE | 0.0962 | 0.0046 | 0.0049 | 0/15 | 180/180 |
+| learned | 0.0957 | 0.0018 | 0.0021 | 0/15 | 180/180 |
+| NoPE | 0.1181 | 0.0686 | 0.0702 | 0/15 | (K>=4 only) |
+
+**Reproducibility defect found and fixed (root cause).** `python -m src.analysis.repro_check
+B_main/L1__rope` retrained a stored job and found run-to-run differences of up to 1.2e-4 nats in a
+final metric (2.5e-5 in excess KL): the pipeline was seeded but not bitwise deterministic. Root cause:
+the CUDA backward pass of embedding / `gather` accumulates gradients with a nondeterministic
+scatter-add. `CUBLAS_WORKSPACE_CONFIG` alone does not remove it; `torch.use_deterministic_algorithms(True)`
+does (two identical runs: max |difference| = 0.0 in every metric, same wall-clock, no unsupported-op
+errors in any task type: icl_markov, binary_markov, sparse_lag, looped/unrolled, post-LN, T=256).
+Fix committed in d223cc7 (code hash `4d26fd553f5bc3f5`). Consequences, handled as follows:
+* every sweep is (re-)run with the deterministic code; results produced by intermediate code versions
+  (R0_fig1, A_V16, two B_sparse jobs) were deleted, not reused;
+* run 1 of B_main is kept as `results/replication/B_main_run1.parquet` and is compared run-by-run with
+  the deterministic re-run (an independent replication of all 720 runs up to floating-point chaos);
+* the M0 verification is repeated at the end on an idle GPU (an intermediate repetition "failed" only the
+  throughput criterion, 197 member-steps/s, because analysis jobs were sharing the GPU; its 60
+  statistical checks passed with max discrepancy 5.15e-4).
+
+Queue `q6` (started 13:00) re-runs, in order: R0_fig1, A_V16, B_sparse, A_grok, R0_long, B_main
+(--force), extrapolate, mech_run, B_heads, B_postln, B_T256_a10, B_T256_a02, B_sparse_pe, A_V32,
+histogram_oracle, verify_m0.

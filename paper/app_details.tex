@@ -24,6 +24,51 @@ for selecting the learning rate; the final set (\res{hp.n_eval_final} sequences)
 Both are disjoint from each other and from the training stream by construction (different generator seeds), and
 in Regime B every training batch is freshly sampled, \res{hp.train_sequences} sequences per run in total.
 
+\paragraph{Regime 0.} We follow the hyperparameters of the released code of \citet{makkuva2025attention} as
+closely as we could determine them: $d=\res{R0.d}$, $\res{R0.heads}$ head, learned absolute positions, no biases,
+sequences of length $T=\res{R0.T}$ in batches of \res{R0.batch}, AdamW \citep{loshchilov2019decoupled} with
+$(\beta_1,\beta_2)=(\res{R0.beta1},\res{R0.beta2})$ and weight decay \res{R0.wd}, linear warm-up over
+\res{R0.warmup_pct}\% of the steps followed by cosine decay of the learning rate by a factor \res{R0.lr_decay_factor},
+no gradient clipping. Blocks come in two flavours: \emph{pre-LN} (LayerNorm \citep{ba2016layer} before attention and
+MLP, GELU), and \emph{no LN} (no normalisation anywhere, ReLU), the setting of their analysis. The unembedding is
+either tied to the token embedding \citep{press2017using} or separate. The chains are
+$(p,q)=(\res{R0.main.p},\res{R0.main.q})$ with $p+q>1$ and the control $(\res{R0.ctrl.p},\res{R0.ctrl.q})$ with
+$p+q<1$. Each configuration is trained with learning rates $\{\res{R0.lrs}\}$ and \res{R0.n_seeds} seeds, for
+\res{R0.steps} steps (short budget) and, for the weight-tied models, \res{R0.steps_long} steps (long budget). The
+excess KL is taken to the true kernel on \res{R0.n_eval_final} held-out sequences; the unigram predictor has excess
+KL \res{R0.main.unigram_kl} (\res{R0.ctrl.unigram_kl} for the control chain) and a run has escaped when it is below
+half that value.
+
+\paragraph{Regime A.} The kernel $K(a,b,\cdot)$ has $V^2$ rows drawn once from
+$\Dir(\res{A16.kernel_alpha}\mathbf 1_V)$; the parents of $x_t$ are $x_{t-\res{A16.lag1}}$ and $x_{t-\res{A16.lag2}}$
+for $V=\res{A16.V}$. A fixed training set of \res{A16.n_train} sequences of length $T=\res{A16.T}$ is sampled once
+and reused for \res{A16.steps} steps of batch \res{A16.batch} (about \res{A16.epochs} passes). It contains
+\res{A16.n_ctx_seen} distinct order-$\res{A16.lag2}$ contexts, \res{A16.pct_ctx_seen}\% of the
+$V^{m}=\res{A16.n_ctx_total}$ possible ones, and \res{A16.pct_test_unseen}\% of the positions of fresh test
+sequences have a context that never occurs in training. Reference predictors: the true kernel (excess KL $0$); the
+\emph{structured} estimator that knows the two parent lags and estimates the $V^2$ rows from the training set, the
+best that can be extracted from the finite data (\res{A16.oracle.struct_bayes.unseen} on unseen contexts); the
+lag-$1$ estimator that uses only the nearer parent (\res{A16.oracle.lag1.unseen}); and the unigram estimator
+(\res{A16.oracle.unigram.unseen}). Model width, heads and optimiser are those of Regime B.
+
+\paragraph{Verification of generators and reference predictors.} Before any model was trained, the samplers and the
+analytical predictors were checked against each other: \res{m0.n_checks} comparisons of empirical frequencies and
+Monte-Carlo losses on at least \res{m0.n_seq} sequences with stationary laws, transition kernels, entropy rates and the
+identities of \Cref{prop:bayes}, with sample sizes fixed in advance so that the tolerance of $10^{-3}$ is at least five
+standard errors. All agree (largest discrepancy \res{m0.max_discrepancy}). On held-out sequences the Bayes predictor has
+lower loss than the plug-in bigram, in-context unigram and global unigram predictors in each of
+\res{m0.n_bayes_tests} paired tests (smallest $t$ statistic \res{m0.min_t_bayes}).
+
+\paragraph{Determinism and replication.} A first run of the main sweep was seeded but not bitwise deterministic: the
+CUDA backward pass of embedding and gather operations accumulates gradients in a nondeterministic order, and
+retraining a configuration changed its final metrics in the fifth decimal place. All results in this paper come from
+runs with deterministic algorithms enabled, for which a rerun reproduces every metric exactly. We keep the first
+run as a replication: over its \res{repl.n_runs} runs the excess KL differs from the deterministic run by a median of
+\res{repl.median_abs_diff} nats and at most \res{repl.max_abs_diff} nats (\res{repl.pe.max_abs_diff} for models with
+positional encodings; the largest differences occur in NoPE runs that are still improving when training stops), the
+means over seeds of the \res{B_main.n_jobs} architectures at their selected learning rates differ by at most
+\res{repl.max_abs_diff_config_mean}, and \res{repl.n_escape_flips} runs change their escaped status.
+
 \begin{table}[h]
   \centering
   \caption{Loop extrapolation in Regime B ($T=\res{B.T}$, $\alpha=\res{B.alpha}$): excess KL in units of $10^{-3}$
@@ -38,8 +83,8 @@ in Regime B every training batch is freshly sampled, \res{hp.train_sequences} se
 
 \begin{table}[h]
   \centering
-  \caption{Measured training throughput on one RTX 5080 (idle GPU; ensembles of \res{hp.n_members} members, batch
-  \res{hp.batch}, $T=\res{B.T}$, float32): member-steps per second, million tokens per second and peak memory of the
+  \caption{Measured training throughput on one RTX 5080 (idle GPU; ensembles of \res{compute.bench.members} members,
+  batch \res{compute.bench.batch}, $T=\res{compute.bench.T}$, float32): member-steps per second, million tokens per second and peak memory of the
   ensemble. FLOPs are the analytic forward count per token.}
   \label{tab:compute}
   \small
