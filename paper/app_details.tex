@@ -1,0 +1,47 @@
+\section{Experimental details}
+\label{app:details}
+
+\paragraph{Architecture.} Token embedding of width $d$; blocks $h\leftarrow h+\mathrm{Attn}(\mathrm{LN}(h))$,
+$h\leftarrow h+\mathrm{MLP}(\mathrm{LN}(h))$ with a GELU MLP of hidden width $\res{hp.mlp_ratio}d$; final LayerNorm
+and an untied linear unembedding with bias. RoPE rotates queries and keys in every block; the learned positional
+embedding is added to the token embedding once; NoPE uses neither. Weights are drawn from $\mathcal N(0,0.02^2)$,
+the residual output projections of attention and MLP from $\mathcal N(0,0.02^2/(2D))$ with $D$ the number of block
+applications; biases are zero. Step embeddings of variant L3 are drawn from $\mathcal N(0,0.02^2)$; when an L3
+model is run for more iterations than it has embeddings, the last embedding is reused.
+
+\paragraph{Compute accounting.} Forward FLOPs per predicted token at context length $T$ are counted analytically
+as $2\,[D\,(4d^2+2rd^2+2Td)+dV]$ with $r$ the MLP ratio: the query, key, value and output projections, the MLP, the
+attention scores and value mixing of each block application, and the unembedding (normalisation, biases and
+activations are lower order and omitted). A looped model with $K$ iterations and an unrolled model with $L=K$
+layers have identical FLOPs by this count, and their measured training throughput agrees to within
+\res{compute.loop_vs_unrolled_throughput_pct}\% (\Cref{tab:compute}).
+
+\paragraph{Training and selection.} All members of one architecture (learning rates $\times$ seeds) are trained
+simultaneously as a batched ensemble; a unit test checks that an ensemble member follows the trajectory of a
+stand-alone run with the same seed. Models are float32; all reported metrics are computed in float64. The curve
+set (\res{hp.n_eval_curve} sequences, evaluated every \res{hp.eval_every} steps) is used for learning curves and
+for selecting the learning rate; the final set (\res{hp.n_eval_final} sequences) is used for every reported number.
+Both are disjoint from each other and from the training stream by construction (different generator seeds), and
+in Regime B every training batch is freshly sampled, \res{hp.train_sequences} sequences per run in total.
+
+\begin{table}[h]
+  \centering
+  \caption{Loop extrapolation in Regime B ($T=\res{B.T}$, $\alpha=\res{B.alpha}$): excess KL in units of $10^{-3}$
+  nats per token (mean over \res{hp.n_seeds} seeds) of looped models trained with $K_{\mathrm{train}}$ iterations and
+  evaluated with $K_{\mathrm{test}}$ iterations on \res{extrap.n_eval} held-out sequences. Bold: $K_{\mathrm{test}}=
+  K_{\mathrm{train}}$. For reference the in-context unigram predictor scores \res{B_main.oracle.ic_unigram.milli}.}
+  \label{tab:loopextrap}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \input{tables/loop_extrap_B_main}
+\end{table}
+
+\begin{table}[h]
+  \centering
+  \caption{Measured training throughput on one RTX 5080 (idle GPU; ensembles of \res{hp.n_members} members, batch
+  \res{hp.batch}, $T=\res{B.T}$, float32): member-steps per second, million tokens per second and peak memory of the
+  ensemble. FLOPs are the analytic forward count per token.}
+  \label{tab:compute}
+  \small
+  \input{tables/compute}
+\end{table}

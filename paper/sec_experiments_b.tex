@@ -1,0 +1,132 @@
+% ============================================================================ Experiments (Regime B)
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Protocol}
+\label{sec:protocol}
+
+\paragraph{Training.} Unless stated otherwise models have $d=\res{hp.d}$, $H=\res{hp.heads}$ heads and an MLP of
+width $\res{hp.mlp_ratio}d$, and are trained with Adam \citep{kingma2015adam} without weight decay for
+\res{hp.steps} steps on fresh batches of \res{hp.batch} sequences (linear warm-up over \res{hp.warmup} steps, then a
+constant learning rate, gradient clipping at norm \res{hp.clip}). Every architecture is trained with
+\res{hp.n_lrs} learning rates $\{\res{hp.lrs}\}$ and \res{hp.n_seeds} seeds. Seed $s$ fixes both the
+initialisation and the stream of training sequences, and it does so identically for every architecture and
+learning rate, so all comparisons are \emph{paired} by seed. The residual output projections are initialised with
+standard deviation $0.02/\sqrt{2D}$ with $D$ the number of block applications ($D=L$ or $D=K$), so a $K$-looped
+block and a $K$-layer stack start from the same distribution.
+
+\paragraph{Evaluation.} We report the excess KL of \eqref{eq:decomp} on a held-out \emph{final} set of
+\res{hp.n_eval_final} sequences. The learning rate of each architecture is selected on a separate \emph{curve} set of
+\res{hp.n_eval_curve} sequences (the one used for learning curves), never on the final set. Reference predictors
+evaluated on the same sequences are the Bayes predictor (excess KL $0$ by definition), the in-context unigram
+predictor (\res{B_main.oracle.ic_unigram}) and the global unigram, i.e.\ uniform, predictor
+(\res{B_main.oracle.unigram}). A run has \emph{escaped} the unigram solution if its excess KL is below half that of
+the in-context unigram predictor (below \res{B_main.rope.threshold}); this criterion was fixed before the sweeps
+were run. For two architectures we report a paired one-sided $t$-test on the per-seed differences; with
+\res{hp.n_seeds} seeds the exact sign-flip permutation test cannot give a $p$-value below $2^{-\res{hp.n_seeds}}$,
+which is what it returns whenever all seeds agree in sign. No run was excluded: of the \res{B_main.n_runs} runs of
+the main sweep \res{B_main.n_diverged} diverged.
+
+\subsection{One layer stays at the unigram solution; two passes of one block do not}
+\label{sec:main}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig2_dynamics.pdf}
+  \caption{Training dynamics in Regime B ($T=\res{B.T}$, $\alpha=\res{B.alpha}$): excess KL to the Bayes predictor on
+  the curve set, at each architecture's selected learning rate. Lines are medians over \res{hp.n_seeds} seeds and
+  bands span the minimum and maximum over seeds. The $1$-layer model never leaves the neighbourhood of the
+  in-context unigram predictor; the $2$-layer model and the looped block with $K=2$, which has the parameters of the
+  $1$-layer model, leave it within the first few hundred steps and follow each other closely. Without positional
+  encodings (c) both improve only slowly.}
+  \label{fig:dynamics}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Regime B, $T=\res{B.T}$, $\alpha=\res{B.alpha}$: excess KL to the Bayes predictor in units of $10^{-3}$
+  nats per token (mean $\pm$ standard deviation over \res{hp.n_seeds} seeds, at the learning rate selected on the
+  curve set) and the number of seeds that escaped the unigram solution. Parameter counts and forward FLOPs per token
+  are for RoPE/NoPE models; the learned positional table adds $\res{B.T}d$ parameters. For reference, the
+  in-context unigram predictor scores $\res{B_main.oracle.ic_unigram.milli}$ and the floor of \Cref{cor:floor} for
+  $1$-layer NoPE models is $\res{floor.a1.freq.lo.milli}$--$\res{floor.a1.freq.hi.milli}$.}
+  \label{tab:main}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \input{tables/main_B_main}
+\end{table}
+
+\Cref{fig:dynamics} and \Cref{tab:main} give the main result. \textbf{(i) The single-layer limitation reproduces.}
+With any positional scheme the $1$-layer transformer ends at an excess KL of
+\res{B_main.L1__rope.kl} (RoPE), \res{B_main.L1__learned.kl} (learned) and \res{B_main.L1__none.kl} (NoPE), against
+\res{B_main.oracle.ic_unigram} for the in-context unigram predictor: none of its \res{B_main.L1.esc_all} runs (all
+positional schemes, learning rates and seeds) escapes, and the best single run reaches \res{B_main.L1.best_run}.
+For NoPE this is not an optimisation failure: the trained models sit
+within $\res{B_main.L1__none.above_floor}$ nats of the information-theoretic floor of \Cref{cor:floor}
+(\res{floor.a1.freq.lo}--\res{floor.a1.freq.hi}), so they have essentially learned the best predictor that a
+function of unigram frequencies can express. \textbf{(ii) Depth removes the limitation.} The $2$-layer model reaches
+\res{B_main.L2__rope.kl} (RoPE) and \res{B_main.L2__learned.kl} (learned), within a few thousandths of a nat of
+Bayes, in all seeds. \textbf{(iii) So does looping, at the parameter count of one layer.} The pure weight-tied block
+iterated twice reaches \res{B_main.loopL1_K2__rope.kl} (RoPE) and \res{B_main.loopL1_K2__learned.kl} (learned) with
+\res{B_main.loopL1_K2__rope.params} parameters, the same as the $1$-layer model and half of the $2$-layer one. All
+\res{B_main.n_looped_configs} looped configurations (three variants, $K\in\{2,3,4,6\}$, three positional schemes)
+have lower excess KL than the $1$-layer model of the same positional scheme in every seed (paired $t$-test
+$p\le$ \res{B_main.max_p_looped_vs_L1} for each; permutation $p=2^{-\res{hp.n_seeds}}$, its minimum), and the
+conclusion does not depend on learning-rate selection: at each of the three learning rates separately, all
+\res{B_main.matched_lr.n_sig} of \res{B_main.matched_lr.n_tests} paired tests give $p\le$
+\res{B_main.matched_lr.max_p}. With positional information every looped run escapes
+(\res{B_main.loop_pe.esc_all} runs over all learning rates), and the worst of them has excess KL
+\res{B_main.loop_pe.worst_run}.
+
+\paragraph{Escape is fast, not delayed.} The looped and unrolled models leave the unigram solution after a few
+hundred steps (median escape step \res{B_main.L2__rope.esc_step} for $L=2$ and
+\res{B_main.loopL1_K2__rope.esc_step} for the looped block with RoPE), with no long plateau, whereas the $1$-layer
+curve is flat from the first evaluation to the last. In this task the unigram solution is thus a property of the
+$1$-layer function class rather than a plateau that longer training would leave.
+
+\paragraph{Positional information matters for both.} Without positional encodings neither the $2$-layer nor the
+$K=2$ looped model escapes under our criterion (\res{B_main.L2__none.kl} and \res{B_main.loopL1_K2__none.kl}):
+both pass the $1$-layer NoPE floor, which proves that composition is being used, but a previous-token head cannot
+be formed without positions. More depth helps slowly, and here looping is a cheap substitute for it: the looped
+block with $K=6$ reaches \res{B_main.loopL2_K6__none.kl} (L2) with the parameters of one layer, compared with
+\res{B_main.L4__none.kl} for the $4$-layer model.
+
+\subsection{Looped versus unrolled at equal depth}
+\label{sec:efficiency}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig3_efficiency.pdf}
+  \caption{Excess KL against parameter count (top) and against forward FLOPs per token (bottom) in Regime B
+  ($T=\res{B.T}$, $\alpha=\res{B.alpha}$); mean $\pm$ standard deviation over \res{hp.n_seeds} seeds. Looped models
+  share one abscissa in the top row (their markers are spread horizontally for visibility). In parameters, looped
+  models dominate: they reach the accuracy of the unrolled models at the size of the $1$-layer model. In compute, a
+  $K$-looped model costs exactly as much as a $K$-layer model and, with positional encodings, is as accurate.}
+  \label{fig:pareto}
+\end{figure}
+
+\Cref{fig:pareto} compares the two families along the two cost axes. A looped model with $K$ iterations and an
+unrolled model with $L=K$ layers execute the same number of block applications, so their forward FLOPs coincide;
+they differ in parameters by a factor of about $K$. With positional encodings their accuracies coincide as well:
+the paired difference (looped minus unrolled, same $K$, same seeds) is at most \res{B_main.rope.max_abs_gap} nats
+in absolute value for RoPE and \res{B_main.learned.max_abs_gap} for learned positions, over all three variants and
+$K\in\{2,3,4\}$. These differences are a small fraction of either model's distance to Bayes, but they are not all
+noise: \res{B_main.rope.n_gap_sig} of the \res{B_main.rope.n_gap_tests} RoPE comparisons are significant at the
+$0.01$ level (two-sided), always with the looped model slightly \emph{worse}, e.g.\
+\res{B_main.loopL1_K2__rope.gap} $\pm$ \res{B_main.loopL1_K2__rope.gap_sd} for L1 at $K=2$
+($p=$ \res{B_main.loopL1_K2__rope.gap_p}). The three looping variants are indistinguishable from each other;
+input injection and step embeddings are not needed for this task. Beyond $K=2$, additional iterations or layers
+give small further gains with positional encodings (RoPE: \res{B_main.loopL1_K2__rope.kl} at $K=2$,
+\res{B_main.loopL1_K6__rope.kl} at $K=6$; unrolled \res{B_main.L4__rope.kl} at $L=4$).
+
+Without positional encodings the picture differs in one respect: at $K=2$ looped and unrolled models still agree
+(difference \res{B_main.loopL1_K2__none.gap}, $p=$ \res{B_main.loopL1_K2__none.gap_p}), but at $K=3$ and $4$ the
+unrolled model is better by up to \res{B_main.none.max_abs_gap} nats
+(\res{B_main.none.n_gap_sig} of \res{B_main.none.n_gap_tests} comparisons significant). When positions must be
+inferred from the causal mask, having distinct parameters per layer helps, and weight tying costs accuracy at equal
+compute, though not at equal parameters (\Cref{fig:pareto}c, top).
+
+\paragraph{Optimisation stability.} We saw no gradient explosion or vanishing in looped models up to $K=6$ with
+pre-LayerNorm blocks, depth-scaled initialisation and gradient clipping: no run diverged, and the largest
+pre-clipping gradient norm, averaged over an evaluation interval, was \res{B_main.max_grad_norm_loop} for looped and
+\res{B_main.max_grad_norm_unrolled} for unrolled models.

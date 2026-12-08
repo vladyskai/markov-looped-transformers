@@ -1,0 +1,19 @@
+{
+ "tolerance": 0.0001,
+ "current_code_hash": "89ee4db39277222f",
+ "jobs": {
+  "B_main/L1__rope": {
+   "stored_code_hash": "f60b06787e87f593",
+   "max_abs_difference": 0.00012088890877132163,
+   "where": [
+    0.001,
+    4,
+    "test/kl_unigram/all"
+   ],
+   "n_members": 15,
+   "bitwise_identical": false,
+   "pass": false
+  }
+ },
+ "pass": false
+}

@@ -21,7 +21,7 @@ W2 = 5.5  # text width of the paper (inches)
 
 def save(fig, name):
     FIG.mkdir(exist_ok=True)
-    fig.savefig(FIG / f"{name}.pdf")
+    fig.savefig(FIG / f"{name}.pdf", metadata={"CreationDate": None})  # no timestamp: byte-reproducible output
     plt.close(fig)
     print(f"wrote figures/{name}.pdf")
 
@@ -216,7 +216,10 @@ def attention_map(ax, sweep, job, seed, site, head, n=24):
     z = np.load(RES / "mech" / f"{sweep}__{job}.npz")
     A = z[f"seed{seed}_site{site}"][head, :n, :n]
     toks = z["tokens"][:n]
-    ax.imshow(np.ma.masked_where(np.triu(np.ones_like(A), 1) > 0, A), cmap="Blues", vmin=0, vmax=1, interpolation="nearest")
+    # pcolormesh keeps the figure fully vector (no embedded bitmap)
+    ax.pcolormesh(np.arange(n + 1) - 0.5, np.arange(n + 1) - 0.5, np.ma.masked_where(np.triu(np.ones_like(A), 1) > 0, A),
+                  cmap="Blues", vmin=0, vmax=1, edgecolors="face", linewidth=0.1)
+    ax.set_xlim(-0.5, n - 0.5); ax.set_ylim(n - 0.5, -0.5); ax.set_aspect("equal")
     ax.set_xticks(range(n)); ax.set_yticks([])
     ax.set_xticklabels(toks, fontsize=4)
     ax.tick_params(length=0, pad=1)

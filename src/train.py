@@ -9,20 +9,27 @@ receive if trained alone (see tests/test_ensemble.py), so batching is purely a t
 """
 from __future__ import annotations
 
-import argparse
-import copy
-import functools
-import hashlib
-import itertools
-import json
-import math
 import os
-import platform
-import subprocess
-import time
-from pathlib import Path
 
-import numpy as np
+# Required by torch.use_deterministic_algorithms(True) for cuBLAS; set before torch is imported.
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+
+import argparse  # noqa: E402
+import copy  # noqa: E402
+import functools  # noqa: E402
+import hashlib  # noqa: E402
+import itertools  # noqa: E402
+import json  # noqa: E402
+import math  # noqa: E402
+import platform  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+import time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+CUBLAS_SET_BEFORE_TORCH = "torch" not in sys.modules or os.environ.get("_CUBLAS_SET_BEFORE_TORCH") == "1"
+
+import numpy as np  # noqa: E402
 import pandas as pd
 import torch
 import torch.nn.functional as F
@@ -67,11 +74,17 @@ def provenance() -> dict:
         "code_hash": code_hash(), "git": git_state(), "torch": torch.__version__,
         "cuda": torch.version.cuda, "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "python": platform.python_version(), "platform": platform.platform(),
+        "cublas_workspace_config": os.environ.get("CUBLAS_WORKSPACE_CONFIG"),
+        "cublas_set_before_torch": CUBLAS_SET_BEFORE_TORCH,
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
     }
 
 
 def set_determinism():
-    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    """Bitwise run-to-run reproducibility on one machine. ``use_deterministic_algorithms`` is the
+    part that matters: without it the CUDA backward of embedding / gather accumulates gradients in
+    a non-deterministic order and two runs of the same job drift apart (~1e-5 nats after 1e4 steps)."""
+    torch.use_deterministic_algorithms(True)
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cudnn.deterministic = True

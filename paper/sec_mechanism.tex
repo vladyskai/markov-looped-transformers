@@ -1,0 +1,138 @@
+% ============================================================================ Mechanism
+\section{Is a looped block mechanistically an unrolled stack?}
+\label{sec:mech}
+
+Equal loss does not imply equal computation. We therefore compare the circuits of the trained models of
+\Cref{sec:main} (Regime B, $T=\res{B.T}$, $\alpha=\res{B.alpha}$), using all \res{hp.n_seeds} seeds at the selected
+learning rate. We call a block application (a layer of an unrolled model, an iteration of a looped model) a
+\emph{site}.
+
+\paragraph{Role scores.} For a head at a site we measure, averaged over queries and held-out sequences, the
+attention mass on the previous position (\emph{previous-token score}; a uniform causal pattern scores
+\res{mech.chance_prev}) and the mass on positions $j$ whose predecessor carries the query's token, $x_{j-1}=x_t$
+(\emph{induction score}; uniform scores \res{mech.chance_induction}). Which of the two heads takes which role is
+decided by the seed, so we align roles before averaging: P is the head with the highest previous-token score at
+site $1$, and I is the head at a later site whose removal hurts the loss most, a causal definition for which the
+induction score is then an independent readout.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig4_mechanism.pdf}
+  \caption{The same circuit in unrolled and looped models (Regime B, RoPE). \textbf{(a)} Attention patterns of the
+  role-aligned heads on one held-out sequence (first $24$ positions; rows are queries, columns keys, labelled by
+  their tokens): a previous-token head at the first site and an induction head at the second, in the $2$-layer model
+  (top) and in the $K=2$ looped block (bottom). \textbf{(b)} Best previous-token score (dotted, open markers) and best
+  induction score (solid) per site for depth $2$ (top) and depth $4$ (bottom); mean $\pm$ standard deviation over
+  \res{hp.n_seeds} seeds; the dashed line is the induction score of uniform attention. \textbf{(c)} Increase of the
+  excess KL when a component is removed in the depth-$2$ models: the output of a head set to zero, or its attention
+  pattern replaced by uniform attention. The dashed line marks the excess KL of the in-context unigram predictor.}
+  \label{fig:mech}
+\end{figure}
+
+\paragraph{Looped and unrolled models learn the same two-step circuit.} In the $2$-layer RoPE model, head P at
+layer $1$ has previous-token score \res{mech.B_main.L2__rope.prev_score_P} and head I at layer $2$ has induction
+score \res{mech.B_main.L2__rope.induction_score_I}. The $K=2$ looped block reproduces this with one set of
+weights: \res{mech.B_main.loopL1_K2__rope.prev_score_P} for P in iteration $1$ and
+\res{mech.B_main.loopL1_K2__rope.induction_score_I} for I in iteration $2$ (\Cref{fig:mech}a,b; variants L2 and L3:
+\res{mech.B_main.loopL2_K2__rope.prev_score_P}/\res{mech.B_main.loopL2_K2__rope.induction_score_I} and
+\res{mech.B_main.loopL3_K2__rope.prev_score_P}/\res{mech.B_main.loopL3_K2__rope.induction_score_I}). The $1$-layer
+model has neither: its best induction score is \res{mech.B_main.L1__rope.induction_score_site0}, the value of
+uniform attention.
+
+\paragraph{The circuit is causal, and it is a composition.} Setting the output of P at site $1$ to zero raises the
+excess KL by \res{mech.B_main.L2__rope.dkl_zero_P} (unrolled) and \res{mech.B_main.loopL1_K2__rope.dkl_zero_P}
+(looped); removing I at site $2$ raises it by \res{mech.B_main.L2__rope.dkl_zero_I} and
+\res{mech.B_main.loopL1_K2__rope.dkl_zero_I} (\Cref{fig:mech}c). Each of these puts the model above the
+in-context unigram predictor (\res{B_main.oracle.ic_unigram}). To test that I \emph{depends} on P, we replace only
+the attention pattern of P at site $1$ by uniform attention, leaving its weights and everything downstream intact,
+and re-measure I: its induction score falls from \res{mech.B_main.L2__rope.induction_score_I} to
+\res{mech.B_main.L2__rope.induction_score_I_without_P} in the unrolled model and from
+\res{mech.B_main.loopL1_K2__rope.induction_score_I} to \res{mech.B_main.loopL1_K2__rope.induction_score_I_without_P}
+in the looped one (uniform attention: \res{mech.chance_induction}), and the excess KL rises to
+\res{mech.B_main.L2__rope.kl_without_P_pattern} and \res{mech.B_main.loopL1_K2__rope.kl_without_P_pattern}. The
+induction head exists only by composition with the previous-token head, in both architectures.
+
+\paragraph{What weight tying changes: heads switch roles between iterations.} In an unrolled model the two roles
+live in different parameters. In a looped model both sites execute the \emph{same} heads, and the roles are
+separated in time, as in \Cref{prop:loop}: at iteration $2$ no head attends to the previous token any more (best
+previous-token score \res{mech.B_main.loopL1_K2__rope.site2.prev}), and \emph{both} heads show an induction
+pattern, including the one that was the previous-token head one iteration earlier (its induction score at
+iteration $2$ is \res{mech.B_main.loopL1_K2__rope.induction_score_P_site1}). The head on which the loss depends
+most at iteration $2$ is this former previous-token head in \res{mech.B_main.loopL1_K2__rope.same_head} seeds for
+L1, \res{mech.B_main.loopL2_K2__rope.same_head} for L2 and \res{mech.B_main.loopL3_K2__rope.same_head} for L3. The
+query--key circuit of a head is thus reused for two different lookups, and which lookup it performs is determined
+by what earlier iterations have written into the residual stream. Two further differences from the unrolled model
+are visible. The first-site MLP matters more in the pure weight-tied model (removing it costs
+\res{mech.B_main.loopL1_K2__rope.dkl_zero_mlp0} for L1 against \res{mech.B_main.L2__rope.dkl_zero_mlp0} for the
+$2$-layer model; L2 and L3 lie in between, \Cref{fig:mech}c). And the first
+pass of a looped block is not a usable predictor on its own: stopped after one iteration, the $K=2$ model has
+excess KL \res{mech.B_main.loopL1_K2__rope.truncate1}, worse than the trained $1$-layer model
+(\res{B_main.L1__rope.kl}) and than the in-context unigram predictor. The block does not first compute a unigram
+solution and then refine it; its first iteration prepares the second.
+
+\paragraph{More iterations.} With $K=4$ the previous-token role appears at iteration $1$ only
+(\res{mech.B_main.loopL1_K4__rope.site1.prev}, then \res{mech.B_main.loopL1_K4__rope.site2.prev} at iterations
+$2$ to $4$) and induction patterns at every later iteration (\res{mech.B_main.loopL1_K4__rope.site2.ind},
+\res{mech.B_main.loopL1_K4__rope.site3.ind}, \res{mech.B_main.loopL1_K4__rope.site4.ind}; \Cref{fig:mech}b), where
+the unrolled $4$-layer model distributes induction heads over its layers less regularly and with more variation
+across seeds. The later iterations refine the prediction: truncating the $K=4$ model after $1$, $2$, $3$ and $4$
+iterations gives excess KL \res{mech.B_main.loopL1_K4__rope.truncate1}, \res{mech.B_main.loopL1_K4__rope.truncate2},
+\res{mech.B_main.loopL1_K4__rope.truncate3} and \res{mech.B_main.loopL1_K4__rope.truncate4}. They are also
+redundant: removing the single most important head at a single later iteration costs only
+\res{mech.B_main.loopL1_K4__rope.dkl_zero_I}, whereas removing the previous-token head at iteration $1$ still costs
+\res{mech.B_main.loopL1_K4__rope.dkl_zero_P}.
+
+\paragraph{Without positions the circuit is different.} NoPE models cannot form a previous-token head (best score
+\res{mech.B_main.loopL1_K2__none.prev_score_P}, the value of uniform attention). Their second site still shows a
+weaker induction-like pattern (best score \res{mech.B_main.L2__none.induction_score_later_max} unrolled,
+\res{mech.B_main.loopL1_K2__none.induction_score_later_max} looped), which can only come from positional
+information reconstructed from the causal mask \citep{kazemnejad2023impact}, and their loss is far from Bayes
+(\Cref{tab:main}). We do not analyse this circuit further.
+
+% ============================================================================ Extrapolation
+\section{Extrapolation in iterations and in length}
+\label{sec:extrap}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_generalisation.pdf}
+  \caption{Generalisation beyond the training configuration. \textbf{(a)} Regime A (fixed sparse-lag chain,
+  $V=\res{A_V16.V}$): excess KL to the true kernel on test prefixes whose full order-$m$ context was seen in the
+  training set and on unseen ones. \textbf{(b)} Regime B: looped L1 models (RoPE) trained with $K_{\mathrm{train}}$
+  iterations and evaluated with $K_{\mathrm{test}}$; the large open marker is $K_{\mathrm{test}}=K_{\mathrm{train}}$.
+  \textbf{(c)} Regime B: models trained at $T=\res{B.T}$ and evaluated on sequences of length \res{extrap.T_max}, by
+  input position. Medians over \res{hp.n_seeds} seeds, bands from minimum to maximum.}
+  \label{fig:gen}
+\end{figure}
+
+\paragraph{Loop extrapolation.} A looped model can be run for a different number of iterations than it was trained
+with. \Cref{fig:gen}b shows that the trained models are tuned to their training depth rather than converging to a
+fixed point. The model trained with $K_{\mathrm{train}}=3$ (L1, RoPE) has excess KL
+\res{extrap.B_main.loopL1_K3__rope.K3} at $K_{\mathrm{test}}=3$; one iteration more gives
+\res{extrap.B_main.loopL1_K3__rope.K4}, and $K_{\mathrm{test}}=6$ and $8$ give
+\res{extrap.B_main.loopL1_K3__rope.K6} and \res{extrap.B_main.loopL1_K3__rope.K8}; fewer iterations are worse
+still (\res{extrap.B_main.loopL1_K3__rope.K2} at $K_{\mathrm{test}}=2$, \res{extrap.B_main.loopL1_K3__rope.K1} at
+$1$). Tolerance to extra iterations grows with the training depth: the model trained with $K_{\mathrm{train}}=6$
+loses little at $K_{\mathrm{test}}=8$ (\res{extrap.B_main.loopL1_K6__rope.K6} $\to$
+\res{extrap.B_main.loopL1_K6__rope.K8}), and with learned positions less still
+(\res{extrap.B_main.loopL1_K6__learned.K6} $\to$ \res{extrap.B_main.loopL1_K6__learned.K8}). Step embeddings (L3) behave like L1. Input
+injection (L2), which was introduced to stabilise long iteration \citep{yang2024looped}, degrades more slowly in
+several configurations (learned positions, $K_{\mathrm{train}}=3$: \res{extrap.B_main.loopL2_K3__learned.K8} at
+$K_{\mathrm{test}}=8$ against \res{extrap.B_main.loopL1_K3__learned.K8} for L1) but does not remove the effect
+(\Cref{tab:loopextrap}). In the terms of \Cref{prop:loop}, the
+attention circuit is valid for any number of iterations, but the trained read-out and MLP are calibrated to the
+residual stream produced by exactly $K_{\mathrm{train}}$ passes.
+
+\paragraph{Length extrapolation.} Models with RoPE can be evaluated on longer sequences (\Cref{fig:gen}c). On
+positions seen in training the excess KL stays at its in-distribution level (\res{extrap.B_main.L2__rope.T512.32-128} for $L=2$ and
+\res{extrap.B_main.loopL1_K2__rope.T512.32-128} for looped $K=2$ at positions $32$--$128$); on positions
+$128$--$256$ it is still small (\res{extrap.B_main.L2__rope.T512.128-256} and
+\res{extrap.B_main.loopL1_K2__rope.T512.128-256}); at positions $256$--$512$ it grows to
+\res{extrap.B_main.L2__rope.T512.256-512} and \res{extrap.B_main.loopL1_K2__rope.T512.256-512}
+(\res{extrap.B_main.L4__rope.T512.256-512} and \res{extrap.B_main.loopL1_K4__rope.T512.256-512} at depth $4$).
+There the models are no longer near-optimal, since the plug-in bigram estimate, which improves with context,
+scores \res{extrap.B_main.oracle.plugin.T512.256-512}, but they remain far below the
+in-context unigram predictor (\res{extrap.B_main.oracle.ic_unigram.T512.256-512}) and the $1$-layer model
+(\res{extrap.B_main.L1__rope.T512.256-512}). Looped and unrolled models of equal depth extrapolate alike: the
+induction circuit transfers to longer contexts, and what does not transfer is the calibration of the read-out to
+counts larger than any seen in training.

@@ -1,0 +1,38 @@
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Transformers on Markov chains.} \citet{makkuva2025attention} study single-layer transformers on a fixed
+first-order binary chain and prove that with weight tying and switching probabilities $p+q>1$ the loss has a bad
+local minimum at which the model outputs the stationary (unigram) distribution, while without weight tying this
+point becomes a saddle; empirically, single-layer models get stuck there and deeper models do not.
+\citet{makkuva2024local} analyse the gradient dynamics and the role of initialisation in the same setting.
+\citet{edelman2024evolution} introduce the in-context version, in which every sequence has its own random kernel,
+and show that two-layer attention-only models pass through a unigram phase before forming statistical induction
+heads. \citet{nichani2024transformers} analyse how two-layer transformers learn the causal (parent) structure of
+such data, \citet{rajaraman2024transformers} show that constant depth suffices for higher-order chains,
+\citet{chen2024unveiling} prove convergence of a two-attention-layer model to a generalised induction head on
+$n$-gram data, and \citet{bietti2023birth} study the same circuit through associative memories. On the expressivity
+side, \citet{svete2024transformers} construct transformers for $n$-gram models and
+\citet{sanford2024one} show that one layer cannot implement an induction head at small size while two layers can
+\citep[see also][]{sanford2024transformers}. In-context learning of richer formal languages is studied by
+\citet{akyurek2024context}, and of function classes by \citet{garg2022can}. Our Regime 0 replicates the setting of
+\citet{makkuva2025attention}; our Regime B is the setting of \citet{edelman2024evolution} with the exact Bayes
+predictor as reference.
+
+\paragraph{Induction heads.} The previous-token $\to$ induction composition was identified in small attention-only
+models by \citet{elhage2021mathematical} and linked to in-context learning by \citet{olsson2022context};
+\citet{reddy2024mechanistic} analyses its abrupt formation. Our causal tests follow the practice of ablating and
+patching individual heads \citep{wang2023interpretability}.
+
+\paragraph{Weight sharing across depth.} Applying one block repeatedly goes back to Universal Transformers
+\citep{dehghani2019universal} and ALBERT \citep{lan2020albert}; deep equilibrium models take the number of
+iterations to infinity \citep{bai2019deep}. Looped transformers can emulate iterative algorithms
+\citep{giannou2023looped}, match standard transformers on in-context regression with far fewer parameters
+\citep{yang2024looped}, implement multi-step gradient descent in context \citep{gatmiry2024can}, improve length
+generalisation when the number of iterations is adapted to the input \citep{fan2025looped}, and nearly match much deeper
+non-looped models on reasoning problems \citep{saunshi2025reasoning}; recurrent-depth language models scale the
+idea up \citep{geiping2025scaling}. What has not been examined is whether looping removes the specific
+single-layer failure on Markov data, and whether the resulting model computes with the same circuit as an
+unrolled one; these are the questions of this paper. Weight tying between embedding and unembedding
+\citep{press2017using}, which drives the local minimum of \citet{makkuva2025attention}, is a different kind of
+sharing and is varied separately in Regime 0.

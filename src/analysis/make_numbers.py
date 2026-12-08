@@ -32,12 +32,12 @@ PE_TEX = {"rope": "RoPE", "learned": "Learned", "none": "NoPE"}
 def sci(v: float, digits: int = 1) -> str:
     """1.2e-8 -> $1.2\\times10^{-8}$"""
     if v == 0:
-        return "$0$"
+        return "\\ensuremath{0}"
     e = int(math.floor(math.log10(abs(v))))
     m = v / 10 ** e
     if round(m, digits) >= 10:
         m, e = m / 10, e + 1
-    return f"${m:.{digits}f}\\times10^{{{e}}}$"
+    return f"\\ensuremath{{{m:.{digits}f}\\times10^{{{e}}}}}"
 
 
 def fnum(v: float, d: int = 4) -> str:
@@ -49,7 +49,7 @@ def integer(v) -> str:
 
 
 def pval(p: float) -> str:
-    return sci(p) if p < 1e-3 else f"${p:.3f}$"
+    return sci(p) if p < 1e-3 else f"{p:.3f}"
 
 
 def arch_tex(arch: str) -> str:
@@ -103,6 +103,7 @@ def setup_numbers(N: Numbers):
     N.put("hp.lrs", c["lrs"], ", ".join(sci(v, 0).replace("1\\times", "") if f"{v:e}".startswith("1.0") else sci(v, 0) for v in c["lrs"]))
     N.put("hp.n_eval_curve", t["n_eval_curve"]); N.put("hp.n_eval_final", t["n_eval_final"], integer(t["n_eval_final"]))
     N.put("hp.eval_every", t["eval_every"])
+    N.put("hp.n_members", len(c["lrs"]) * len(c["seeds"]))
     N.put("hp.train_sequences", t["steps"] * t["batch_size"], integer(t["steps"] * t["batch_size"]))
 
 
@@ -129,7 +130,7 @@ def sweep_numbers(N: Numbers, sweep: str):
             N.put(f"{k}.diff_vs_L1", rec["vs_L1"]["mean_diff"], fnum(rec["vs_L1"]["mean_diff"]))
         if "vs_unrolled" in rec:
             g = rec["vs_unrolled"]
-            N.put(f"{k}.gap", g["gap_mean"], f"${g['gap_mean']:+.4f}$"); N.put(f"{k}.gap_sd", g["gap_std"], fnum(g["gap_std"]))
+            N.put(f"{k}.gap", g["gap_mean"], f"\\ensuremath{{{g['gap_mean']:+.4f}}}"); N.put(f"{k}.gap_sd", g["gap_std"], fnum(g["gap_std"]))
             N.put(f"{k}.gap_p", g["p_two_sided"], pval(g["p_two_sided"])); N.put(f"{k}.ratio", g["ratio_of_means"], fnum(g["ratio_of_means"], 2))
     for group, g in stats.items():
         N.put(f"{sweep}.{group}.threshold", g["collapse_threshold"], fnum(g["collapse_threshold"]))
@@ -164,6 +165,7 @@ def main_sweep_summary(N: Numbers, tab, stats, sweep="B_main"):
         g = loop[(loop.group == pe) & loop.gap_unrolled.notna()]
         N.put(f"{sweep}.{pe}.max_abs_gap", g.gap_unrolled.abs().max(), fnum(g.gap_unrolled.abs().max()))
         N.put(f"{sweep}.{pe}.n_gap_tests", len(g)); N.put(f"{sweep}.{pe}.n_gap_sig", int((g.gap_unrolled_p < 0.01).sum()))
+        N.put(f"{sweep}.{pe}.n_gap_sig_looped_worse", int(((g.gap_unrolled_p < 0.01) & (g.gap_unrolled > 0)).sum()))
         N.put(f"{sweep}.{pe}.loop_kl_range", [loop[loop.group == pe].kl_mean.min(), loop[loop.group == pe].kl_mean.max()],
               f"{loop[loop.group == pe].kl_mean.min():.4f}--{loop[loop.group == pe].kl_mean.max():.4f}")
     runs = load("runs")
@@ -188,9 +190,11 @@ def floor_numbers(N: Numbers):
         for stat in ("freq", "count"):
             N.put(f"floor.{tag}.{stat}.lo", r[stat]["excess_kl_in_sample"], fnum(r[stat]["excess_kl_in_sample"]))
             N.put(f"floor.{tag}.{stat}.hi", r[stat]["excess_kl_held_out"], fnum(r[stat]["excess_kl_held_out"]))
+            N.put(f"floor.{tag}.{stat}.lo.milli", 1e3 * r[stat]["excess_kl_in_sample"], fnum(1e3 * r[stat]["excess_kl_in_sample"], 1))
+            N.put(f"floor.{tag}.{stat}.hi.milli", 1e3 * r[stat]["excess_kl_held_out"], fnum(1e3 * r[stat]["excess_kl_held_out"], 1))
         if first:
             n = r["n_train_sequences"]
-            N.put("floor.n_train", n, f"$2^{{{int(math.log2(n))}}}$" if 2 ** int(math.log2(n)) == n else integer(n))
+            N.put("floor.n_train", n, f"\\ensuremath{{2^{{{int(math.log2(n))}}}}}" if 2 ** int(math.log2(n)) == n else integer(n))
             N.put("floor.n_held", r["n_held_out_sequences"], integer(r["n_held_out_sequences"]))
             first = False
 
@@ -229,7 +233,8 @@ def extrap_numbers(N: Numbers, sweep="B_main"):
 def mech_numbers(N: Numbers):
     m = load("mech")
     cols = ["baseline_kl", "prev_score_P", "induction_score_site0", "induction_score_I", "dkl_zero_P", "dkl_uniform_P", "dkl_zero_I",
-            "dkl_uniform_I", "dkl_zero_mlp0", "induction_score_I_without_P", "kl_without_P_pattern", "induction_score_later_max"]
+            "dkl_uniform_I", "dkl_zero_mlp0", "induction_score_I_without_P", "kl_without_P_pattern", "induction_score_later_max",
+            "induction_score_P_site1"]
     for (sweep, job), g in m.groupby(["sweep", "job"]):
         k = f"mech.{sweep}.{job}"
         for c in cols:
@@ -269,7 +274,11 @@ def table_main(tab, out: Path, sweep="B_main"):
                  [x for x in order if x.startswith("loopL2_")][-1]):
             rows.append(r"\addlinespace[2pt]")
     (out / "tables").mkdir(exist_ok=True)
-    (out / "tables" / f"main_{sweep}.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    head = [r"\begin{tabular}{lrrrcrcrc}", r"\toprule",
+            r" & & & \multicolumn{2}{c}{RoPE} & \multicolumn{2}{c}{Learned PE} & \multicolumn{2}{c}{NoPE} \\",
+            r"\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}",
+            r"Model & Params & FLOPs & KL & esc. & KL & esc. & KL & esc. \\", r"\midrule"]
+    (out / "tables" / f"main_{sweep}.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
 
 
 def table_loop_extrap(e, out: Path, sweep="B_main"):
@@ -289,7 +298,67 @@ def table_loop_extrap(e, out: Path, sweep="B_main"):
                     cells.append(f"\\textbf{{{val}}}" if kt == K else val)
                 rows.append(" & ".join(cells) + r" \\")
         rows.append(r"\addlinespace[2pt]")
-    (out / "tables" / f"loop_extrap_{sweep}.tex").write_text("\n".join(rows[:-1]) + "\n", encoding="utf-8")
+    n = len(piv.columns)
+    head = [r"\begin{tabular}{llr" + "r" * n + "}", r"\toprule",
+            r"PE & Variant & $K_{\mathrm{train}}$ & \multicolumn{" + str(n) + r"}{c}{$K_{\mathrm{test}}$} \\",
+            r"\cmidrule(lr){4-" + str(3 + n) + "}", " & & & " + " & ".join(str(int(k)) for k in piv.columns) + r" \\", r"\midrule"]
+    (out / "tables" / f"loop_extrap_{sweep}.tex").write_text("\n".join(head + rows[:-1] + [r"\bottomrule", r"\end{tabular}"]) + "\n",
+                                                           encoding="utf-8")
+
+
+def compute_numbers(N: Numbers, out: Path):
+    """Throughput from the idle-GPU micro-benchmark of Milestone 0, wall-clock from the sweeps."""
+    v = json.loads((RES / "m0" / "verification.json").read_text())
+    b = v["benchmark"]["gpu"]
+    rows = []
+    for name, tex in (("L1", "1-layer"), ("L2", "Unrolled, $L=2$"), ("loop_L1_K2", "Looped L1, $K=2$"), ("L4", "Unrolled, $L=4$"),
+                      ("loop_L1_K6", "Looped L1, $K=6$")):
+        r = b[name]
+        N.put(f"compute.{name}.member_steps_per_s", r["member_steps_per_s"], f"{r['member_steps_per_s']:.0f}")
+        rows.append(f"{tex} & {integer(r['n_params'])} & {integer(r['flops_per_token'])} & {r['member_steps_per_s']:.0f} & "
+                    f"{r['tokens_per_s'] / 1e6:.1f} & {r['peak_vram_mb'] / 1024:.1f} \\\\")
+    head = [r"\begin{tabular}{lrrrrr}", r"\toprule", r"Model & Params & FLOPs/token & Member-steps/s & Mtok/s & VRAM (GB) \\", r"\midrule"]
+    (out / "tables" / "compute.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+    pct = 100 * abs(b["loop_L1_K2"]["member_steps_per_s"] - b["L2"]["member_steps_per_s"]) / b["L2"]["member_steps_per_s"]
+    N.put("compute.loop_vs_unrolled_throughput_pct", pct, f"{pct:.1f}")
+    N.put("compute.gpu_speedup", v["benchmark"]["gpu_cpu_speedup_L2"], f"{v['benchmark']['gpu_cpu_speedup_L2']:.1f}")
+    N.put("m0.n_checks", v["summary"]["n_checks"]); N.put("m0.n_failed", v["summary"]["n_failed"])
+    N.put("m0.max_discrepancy", v["summary"]["max_discrepancy"], sci(v["summary"]["max_discrepancy"]))
+    runs = load("runs")
+    jobs = runs.drop_duplicates(["sweep", "job"])
+    total = sum(final(r.sweep, r.job)["wall_time_s"] for r in jobs.itertuples())
+    N.put("compute.total_gpu_hours", total / 3600, f"{total / 3600:.1f}")
+    N.put("compute.n_runs_total", len(runs), integer(len(runs))); N.put("compute.n_jobs_total", len(jobs))
+    N.put("compute.n_sweeps", runs.sweep.nunique())
+
+
+def derived_numbers(N: Numbers):
+    """Quantities that combine several sources."""
+    R = N.raw
+    N.put("B_main.oracle.ic_unigram.milli", 1e3 * R["B_main.oracle.ic_unigram"], fnum(1e3 * R["B_main.oracle.ic_unigram"], 1))
+    d = R["B_main.L1__none.kl"] - R["floor.a1.freq.hi"]
+    N.put("B_main.L1__none.above_floor", d, fnum(d, 3))
+
+
+def check_claims(N: Numbers):
+    """Qualitative statements made in the text; the build fails if the data stop supporting them."""
+    R = N.raw
+    claims = {
+        "every 1-layer run fails to escape": R["B_main.L1.esc_all"].startswith("0/"),
+        "every looped run with positional encodings escapes": len(set(R["B_main.loop_pe.esc_all"].split("/"))) == 1,
+        "all looped configs beat 1-layer at p < 0.01": R["B_main.n_looped_sig"] == R["B_main.n_looped_configs"],
+        "all matched-lr tests significant": R["B_main.matched_lr.n_sig"] == R["B_main.matched_lr.n_tests"],
+        "significant RoPE gaps all have the looped model worse": R["B_main.rope.n_gap_sig_looped_worse"] == R["B_main.rope.n_gap_sig"],
+        "1-layer NoPE is above the frequency floor": R["B_main.L1__none.klmin"] > R["floor.a1.freq.hi"],
+        "2-layer and looped NoPE pass the 1-layer NoPE floor": max(R["B_main.L2__none.klmax"], R["B_main.loopL1_K2__none.klmax"]) < R["floor.a1.freq.lo"],
+        "1-layer with positions is below the NoPE floor": max(R["B_main.L1__rope.kl"], R["B_main.L1__learned.kl"]) < R["floor.a1.freq.lo"],
+        "NoPE K=2 models do not escape": R["B_main.L2__none.esc"].startswith("0/") and R["B_main.loopL1_K2__none.esc"].startswith("0/"),
+        "no run diverged": R["B_main.n_diverged"] == 0,
+        "NoPE gaps at K=3,4 favour the unrolled model": min(R[f"B_main.loop{v}_K{k}__none.gap"] for v in ("L1", "L2", "L3") for k in (3, 4)) > 0,
+    }
+    bad = [k for k, ok in claims.items() if not ok]
+    assert not bad, f"claims in the paper text are no longer supported by the data: {bad}"
+    return claims
 
 
 # --------------------------------------------------------------------------- main
@@ -303,8 +372,11 @@ def build(out: Path):
     construction_numbers(N)
     e = extrap_numbers(N)
     mech_numbers(N)
+    derived_numbers(N)
+    N.claims = check_claims(N)
     table_main(tab, out)
     table_loop_extrap(e, out)
+    compute_numbers(N, out)
     N.write(out)
     return N
 
