@@ -1,0 +1,47 @@
+# Regime 0 (arXiv:2402.04161): binary chain, official-code budget of their Fig. 1 (d=8, 1 head, batch 16 x 512, 500 iterations, lr 2e-3 [code default] and 1e-3 [paper Table 2], AdamW(0.9,0.95), wd 1e-3, 2% warm-up, cosine to lr/5). 'gpt2' = pre-LN/GELU/no-bias as in Markov-LLM; 'simple' = no LayerNorm/ReLU as in Markov-Simple and the paper's theory.
+name: R0_fig1
+task: {type: binary_markov, p: 0.5, q: 0.8, T: 512}
+model: {d_model: 8, n_heads: 1, mlp_ratio: 4, pos_enc: learned, bias: false}
+train:
+  steps: 500
+  batch_size: 16
+  eval_every: 20
+  warmup: 10
+  schedule: cosine
+  lr_min_frac: 0.2
+  grad_clip: null
+  weight_decay: 0.001
+  betas: [0.9, 0.95]
+  n_eval_curve: 256
+  n_eval_final: 1024
+lrs: [0.001, 0.002]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+axes:
+  arch:
+  - name: L1
+    model: {n_layers: 1}
+  - name: L2
+    model: {n_layers: 2}
+  - name: loopL1_K2
+    model: {n_loops: 2, loop_variant: L1}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
+  - name: loopL2_K2
+    model: {n_loops: 2, loop_variant: L2}
+  - name: loopL3_K2
+    model: {n_loops: 2, loop_variant: L3}
+  flavour:
+  - name: gpt2
+    model: {norm: pre, act: gelu}
+  - name: simple
+    model: {norm: none, act: relu}
+  tie:
+  - name: tied
+    model: {tie_embeddings: true}
+  - name: untied
+    model: {tie_embeddings: false}
+  chain:
+  - name: pq1.3
+    task: {p: 0.5, q: 0.8}
+  - name: pq0.5
+    task: {p: 0.2, q: 0.3}

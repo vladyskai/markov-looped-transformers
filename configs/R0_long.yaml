@@ -1,0 +1,36 @@
+# Regime 0 with the 8000-iteration budget of the paper's Table 2: is the unigram solution a trap or a plateau?
+name: R0_long
+task: {type: binary_markov, p: 0.5, q: 0.8, T: 512}
+model: {d_model: 8, n_heads: 1, mlp_ratio: 4, pos_enc: learned, bias: false}
+train:
+  steps: 8000
+  batch_size: 16
+  eval_every: 20
+  warmup: 160
+  schedule: cosine
+  lr_min_frac: 0.2
+  grad_clip: null
+  weight_decay: 0.001
+  betas: [0.9, 0.95]
+  n_eval_curve: 256
+  n_eval_final: 1024
+lrs: [0.001, 0.002]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+axes:
+  arch:
+  - name: L1
+    model: {n_layers: 1}
+  - name: L2
+    model: {n_layers: 2}
+  - name: loopL1_K2
+    model: {n_loops: 2, loop_variant: L1}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
+  flavour:
+  - name: gpt2
+    model: {norm: pre, act: gelu}
+  - name: simple
+    model: {norm: none, act: relu}
+  tie:
+  - name: tied
+    model: {tie_embeddings: true}
