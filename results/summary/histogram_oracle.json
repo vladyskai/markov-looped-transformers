@@ -1,0 +1,25 @@
+{
+ "alpha=1,T=128": {
+  "alpha": 1.0,
+  "T": 128,
+  "V": 3,
+  "n_train_sequences": 33554432,
+  "n_held_out_sequences": 4096,
+  "seconds": 90.86455190007109,
+  "bayes_ce_held_out": 0.8754529840533507,
+  "count": {
+   "excess_kl_in_sample": 0.10814438820377714,
+   "excess_kl_held_out": 0.10842562986585898,
+   "n_cells_occupied": 1073202,
+   "held_out_fraction_in_unseen_cells": 0.0,
+   "median_samples_per_cell": 1526.0
+  },
+  "freq": {
+   "excess_kl_in_sample": 0.11050683438806874,
+   "excess_kl_held_out": 0.11106102562614474,
+   "n_cells_occupied": 889599,
+   "held_out_fraction_in_unseen_cells": 0.0,
+   "median_samples_per_cell": 1554.0
+  }
+ }
+}

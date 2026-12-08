@@ -1,0 +1,54 @@
+% Layout: single column, 5.5in x 9in text block, 10pt Times (the dimensions of the NeurIPS style).
+% The official neurips_20xx.sty is not on CTAN and is deliberately not vendored here; this
+% preamble reproduces its page geometry with standard packages so that the paper compiles from a
+% stock TeX distribution with pdflatex + bibtex.
+\usepackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amsthm}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[round,sort&compress]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!55!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 1pt minus 1pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt plus 2pt minus 2pt}{2pt}
+\titlespacing*{\paragraph}{0pt}{3pt plus 1pt minus 1pt}{0.7em}
+\setlist{nosep,leftmargin=1.5em}
+\bibliographystyle{plainnat}
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% ---- results macros: every number in the paper is \res{key}, defined in the generated numbers.tex
+\makeatletter
+\newcommand{\defres}[2]{\expandafter\gdef\csname res@#1\endcsname{#2}}
+\newcommand{\res}[1]{\ifcsname res@#1\endcsname\csname res@#1\endcsname\else
+  \PackageError{results}{Undefined result key '#1'}{Regenerate paper/numbers.tex.}\textbf{??}\fi}
+\makeatother
+
+% ---- notation
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\Dir}{\mathrm{Dir}}
+\newcommand{\pbayes}{p^{\star}}
+\newcommand{\ind}[1]{\mathbf{1}\{#1\}}
+\newcommand{\cur}{\mathrm{cur}}
+\newcommand{\prev}{\mathrm{prev}}
+\newcommand{\out}{\mathrm{out}}

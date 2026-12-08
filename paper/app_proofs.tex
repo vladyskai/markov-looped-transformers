@@ -1,0 +1,77 @@
+\section{Proofs}
+\label{app:proofs}
+
+\begin{proof}[Proof of \Cref{prop:bayes}]
+Given $P$, the likelihood of a prefix is $\Pr(x_{0:t}\mid P)=\frac1V\prod_{a,b}P(a,b)^{N_t(a,b)}$, because $x_0$ is
+uniform and independent of $P$. The prior is a product of Dirichlet densities over the rows, so the posterior
+factorises over rows and row $a$ has law $\Dir\big(\alpha\mathbf 1_V+N_t(a,\cdot)\big)$ by conjugacy. Then
+$\Pr(x_{t+1}=b\mid x_{0:t})=\E[P(x_t,b)\mid x_{0:t}]$ is the mean of the posterior of row $x_t$, which is
+\eqref{eq:bayes}. For \eqref{eq:decomp}, conditionally on $x_{0:t}$ the next token has law
+$\pbayes(\cdot\mid x_{0:t})$, hence
+$\E[-\log q(x_{t+1}\mid x_{0:t})\mid x_{0:t}]=H\big(\pbayes(\cdot\mid x_{0:t})\big)+\KL\big(\pbayes(\cdot\mid x_{0:t})\,\|\,q(\cdot\mid x_{0:t})\big)$;
+take expectations, average over $t$, and note that the entropy term is the same expression evaluated at
+$q=\pbayes$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{prop:unigram}]
+Without positional encodings the block input at position $j$ is the token embedding $E(x_j)$, a function of $x_j$
+only (LayerNorm acts on each position separately and preserves this). For head $h$ the attention logit between
+query $t$ and key $j\le t$ is therefore $s_h(x_t,x_j)$ for some function $s_h:[V]^2\to\R$, and the head output at
+position $t$ is
+\[
+  \sum_{j\le t}\frac{e^{s_h(x_t,x_j)}}{\sum_{i\le t}e^{s_h(x_t,x_i)}}\,v_h(x_j)
+  =\sum_{c\in[V]}\frac{n_t(c)\,e^{s_h(x_t,c)}}{\sum_{c'}n_t(c')\,e^{s_h(x_t,c')}}\,v_h(c),
+\]
+where $v_h(c)$ is the value vector of token $c$. The right-hand side is unchanged when $n_t$ is multiplied by a
+positive constant, so it is a function of $x_t$ and $n_t/(t+1)$. The residual connection, the MLP, the final
+normalisation and the unembedding act on position $t$ alone, so the output distribution is a function of the same
+two quantities.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{cor:floor}]
+Write $\pbayes_t=\pbayes(\cdot\mid x_{0:t})$. For every $b$,
+$\log\frac{\pbayes_t(b)}{q(b)}=\log\frac{\pbayes_t(b)}{\bar p_t(b)}+\log\frac{\bar p_t(b)}{q(b)}$, and the last term
+is a function of $S_t$. By the tower property,
+$\E\big[\sum_b\pbayes_t(b)\log\frac{\bar p_t(b)}{q(b)}\big]
+ =\E\big[\sum_b\E[\pbayes_t(b)\mid S_t]\log\frac{\bar p_t(b)}{q(b)}\big]=\E\,\KL(\bar p_t\,\|\,q)\ge 0$.
+The last claim combines this with \Cref{prop:unigram}.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{prop:loop}]
+Let $\delta=Te^{-\beta}$. No component writes to the $\cur$ slot, so $\cur_t=e(x_t)$ in every iteration, and head A
+adds the same vector $p_t$ to $\prev_t$ in every iteration: $p_0=e(x_0)=e(x_{-1})$ since position $0$ can only
+attend to itself, and for $t\ge1$ the weight on $j=t-1$ is $e^{\beta}/(e^{\beta}+t)\ge1-\delta$, so
+$p_t=(1-\varepsilon_t)e(x_{t-1})+\varepsilon_t r_t$ with $\varepsilon_t\le\delta$ and $r_t$ a probability vector.
+In particular $\mathbf 1^\top p_t=1$ exactly, and the block input of iteration $k$ has $\prev_t=(k-1)p_t$.
+
+\emph{Iteration $1$.} The block input has $\prev=0$, so head B attends uniformly and writes a probability vector
+into $\out_t$. After attention $\mathbf 1^\top\prev_t=1$, the MLP subtracts $\mathrm{ReLU}(\out_t)=\out_t$, and
+$\out_t=0$ at the end of the iteration.
+
+\emph{Iteration $k\ge2$.} The score of head B is $s_{tj}=(k-1)\beta\,p_j(x_t)$, with $p_j(x_t)\ge1-\delta$ for
+$j\in M_t$ and $p_j(x_t)\le\delta$ otherwise. If $M_t\ne\emptyset$, the attention mass outside $M_t$ is at most
+$\eta=Te^{-\beta(1-2\delta)}$, and inside $M_t$ the weights differ from uniform by a factor in
+$[e^{-(k-1)\beta\delta},e^{(k-1)\beta\delta}]$; iterations beyond the second are sharper in $\beta$ but are bounded
+in the same way after replacing $\beta$ by $(k-1)\beta$ in the factor. Hence the vector $b^{(k)}_t$ written by head
+B satisfies $\|b^{(k)}_t-f_t\|_1\le2\big(\eta+e^{(k-1)\beta\delta}-1\big)$. After attention, $\out_t$ is a sum of
+$k-1$ probability vectors, so each coordinate is at most $k-1=\mathbf 1^\top\prev_t-1$, and the MLP subtracts
+$\mathrm{ReLU}$ of a non-positive vector, i.e.\ nothing. Therefore $\out^{(K)}_t=\sum_{k=2}^{K}b^{(k)}_t$ and
+$\|\out^{(K)}_t/(K-1)-f_t\|_1\le2\big(\eta+e^{(K-1)\beta\delta}-1\big)$. Take $\beta\ge\beta_0(T,K)$ such that
+$(K-1)\beta\delta\le1$ and $\beta\ge1$. Then $\eta\le eTe^{-\beta}$ and $e^{y}-1\le2y$ for $y\le1$ give
+$2\big(\eta+e^{(K-1)\beta\delta}-1\big)\le2eTe^{-\beta}+4(K-1)T\beta e^{-\beta}\le c\,K\,T\beta e^{-\beta}$ with
+$c=2e+4$.
+\end{proof}
+
+\section{Monte Carlo evaluation of the unigram floor}
+\label{app:floor}
+
+The floor of \Cref{cor:floor} is $\frac1T\sum_t\E\,\KL(\pbayes_t\,\|\,\E[\pbayes_t\mid S_t])$. The statistic
+$S_t=(x_t,n_t/(t+1))$ takes finitely many values, so the conditional expectation is a table. We fill the table with
+the exact Bayes predictive \eqref{eq:bayes} of $\res{floor.n_train}$ fresh sequences and evaluate the resulting
+predictor in two ways. On the sequences that built the table the estimate is biased downwards (the table is fitted
+to them); on the $\res{floor.n_held}$ held-out sequences of the final evaluation set it is biased upwards (a noisy
+table is a worse predictor than the true conditional expectation). The two estimates bracket the floor:
+\res{floor.a1.freq.lo} and \res{floor.a1.freq.hi} for $\alpha=\res{B.alpha}$, and
+\res{floor.a02.freq.lo} and \res{floor.a02.freq.hi} for $\alpha=\res{B.alpha_sparse}$ ($T=\res{B.T}$). Giving the
+predictor the counts $n_t$ instead of the frequencies, i.e.\ also the position $t$, lowers the floor only slightly,
+to between \res{floor.a1.count.lo} and \res{floor.a1.count.hi} for $\alpha=\res{B.alpha}$.

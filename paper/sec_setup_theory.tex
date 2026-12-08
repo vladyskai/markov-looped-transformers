@@ -1,0 +1,146 @@
+% ============================================================================ Setup
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Notation.} Tokens take values in $[V]=\{0,\dots,V-1\}$. A training sequence is
+$x_{0:T}=(x_0,\dots,x_T)$; a causal model $q_\theta$ reads $x_{0:t}$ at input position $t$ and predicts
+$x_{t+1}$, for $t=0,\dots,T-1$. We write $e(a)\in\R^V$ for the one-hot vector of token $a$, and for a prefix
+$x_{0:t}$
+\begin{equation}
+  n_t(a)=\textstyle\sum_{j=0}^{t}\ind{x_j=a},\qquad
+  N_t(a,b)=\textstyle\sum_{j=1}^{t}\ind{x_{j-1}=a,\;x_j=b},\qquad N_t(a)=\textstyle\sum_b N_t(a,b)
+  \label{eq:counts}
+\end{equation}
+for the token counts and the transition counts. All losses are in nats per token.
+
+\paragraph{Regime B: in-context Markov chains.} Each sequence has its own transition kernel
+$P\in\R^{V\times V}$ with independent rows $P(a,\cdot)\sim\Dir(\alpha\mathbf 1_V)$, an initial token
+$x_0\sim\mathrm{Unif}[V]$ drawn independently of $P$, and $x_{t+1}\sim P(x_t,\cdot)$. A model can only do well
+by estimating $P$ from the context. This is the in-context bigram task of \citet{edelman2024evolution}
+(see also \citealp{nichani2024transformers,rajaraman2024transformers,bietti2023birth}); we use
+$V=\res{B.V}$, $T\in\{\res{B.T},\res{B.Tlong}\}$ and $\alpha\in\{\res{B.alpha},\res{B.alpha_sparse}\}$.
+The risk is $L(q)=\frac1T\sum_{t=0}^{T-1}\E[-\log q(x_{t+1}\mid x_{0:t})]$ with the expectation over $P$,
+$x_{0:T}$.
+
+\paragraph{Regime 0: one fixed binary chain.} The setting of \citet{makkuva2025attention}: $V=2$ and a single
+kernel with $\Pr(1\mid 0)=p$, $\Pr(0\mid 1)=q$ shared by all sequences, $x_0$ drawn from the stationary law
+$\pi$. The optimal predictor is the kernel itself, with loss equal to the entropy rate; the \emph{unigram}
+predictor outputs $\pi$ at every position and has loss $H(\pi)$.
+
+\paragraph{Regime A: one fixed higher-order chain.} A single sparse-lag kernel shared by all sequences:
+$x_t\sim K(x_{t-\ell_1},x_{t-\ell_2},\cdot)$ with two parent lags $\ell_1<\ell_2=m$, so the chain has order $m$
+and $V^m$ possible contexts, far more than a finite training set can cover. This regime probes generalisation to
+contexts never seen in training.
+
+\paragraph{Models.} All models are causal pre-LayerNorm transformers \citep{vaswani2017attention,radford2019language}
+with width $d$, $H$ heads and a $4d$ GELU MLP per block (\Cref{fig:arch}). An \emph{unrolled} model stacks $L$ blocks
+with separate parameters. A \emph{looped} model applies one block $B_\theta$ for $K$ iterations
+\citep{dehghani2019universal,lan2020albert,giannou2023looped,yang2024looped}. With $h_0$ the embedded input we
+study three variants:
+\begin{align*}
+ \text{L1 (pure weight tying):}\quad & h_k=B_\theta(h_{k-1}); \\
+ \text{L2 (input injection, \citealp{yang2024looped}):}\quad & y_k=B_\theta(y_{k-1}+h_0),\ \ y_0=0; \\
+ \text{L3 (step embeddings):}\quad & h_k=B_\theta(h_{k-1}+e_k),\ \ e_k\in\R^d \text{ learned}.
+\end{align*}
+A looped model with $K$ iterations costs the same forward computation as an unrolled model with $L=K$ layers and
+has the parameter count of a $1$-layer model (plus $Kd$ parameters for L3). Positional information is either rotary
+\citep[RoPE,][]{su2024roformer}, a learned absolute embedding, or absent \citep[NoPE,][]{kazemnejad2023impact}.
+
+% ============================================================================ Theory
+\section{What one attention layer cannot see, and why a second pass helps}
+\label{sec:theory}
+
+This section fixes the reference points against which trained models are measured. The statements are
+elementary; proofs are in \Cref{app:proofs}.
+
+\begin{proposition}[Bayes predictor and risk decomposition]
+\label{prop:bayes}
+In Regime B the posterior predictive distribution of the next token is
+\begin{equation}
+  \pbayes(b\mid x_{0:t})=\frac{N_t(x_t,b)+\alpha}{N_t(x_t)+V\alpha},
+  \label{eq:bayes}
+\end{equation}
+and for every predictor $q$
+\begin{equation}
+  L(q)=L(\pbayes)+\frac1T\sum_{t=0}^{T-1}\E\,\KL\!\big(\pbayes(\cdot\mid x_{0:t})\,\big\|\,q(\cdot\mid x_{0:t})\big).
+  \label{eq:decomp}
+\end{equation}
+\end{proposition}
+
+The second term of \eqref{eq:decomp} is the \emph{excess KL} that we report throughout: it is zero exactly for the
+Bayes predictor, and unlike the loss it can be evaluated on a held-out set without the sampling noise of the next
+token. Computing \eqref{eq:bayes} requires counting the pairs $(x_{j-1},x_j)$ with $x_{j-1}=x_t$, a two-hop lookup:
+find the earlier occurrences of the current token, then read the token \emph{after} each of them. This is the
+induction-head computation \citep{elhage2021mathematical,olsson2022context}.
+
+\paragraph{One layer without positions sees unigram frequencies only.}
+\begin{proposition}[Unigram bottleneck]
+\label{prop:unigram}
+Let $q_\theta$ be a one-layer causal transformer without positional encodings (any number of heads, any width,
+with or without LayerNorm and MLP). Then for every $t$ the output $q_\theta(\cdot\mid x_{0:t})$ is a function of
+the current token $x_t$ and of the token frequencies $n_t/(t+1)$ alone.
+\end{proposition}
+
+\begin{corollary}[Information-theoretic floor]
+\label{cor:floor}
+Let $S_t$ be any statistic of the prefix $x_{0:t}$ and let $q$ be a predictor whose output at position $t$ depends
+on $x_{0:t}$ only through $S_t$. Then, with $\bar p_t=\E[\pbayes(\cdot\mid x_{0:t})\mid S_t]$,
+\begin{equation}
+  \E\,\KL\big(\pbayes(\cdot\mid x_{0:t})\,\|\,q\big)
+  =\E\,\KL\big(\pbayes(\cdot\mid x_{0:t})\,\|\,\bar p_t\big)+\E\,\KL\big(\bar p_t\,\|\,q\big)
+  \;\ge\;\E\,\KL\big(\pbayes(\cdot\mid x_{0:t})\,\|\,\bar p_t\big).
+  \label{eq:floor}
+\end{equation}
+In particular the excess KL of every one-layer NoPE transformer is at least the right-hand side of
+\eqref{eq:floor} with $S_t=(x_t,\,n_t/(t+1))$, averaged over $t$.
+\end{corollary}
+
+The floor in \eqref{eq:floor} depends only on the data distribution, and we evaluate it by Monte Carlo
+(\Cref{app:floor}): for $V=\res{B.V}$, $T=\res{B.T}$, $\alpha=\res{B.alpha}$ it lies between
+\res{floor.a1.freq.lo} and \res{floor.a1.freq.hi} nats per token. For comparison, the in-context unigram predictor
+$(n_t(b)+1)/(t+1+V)$, which ignores $x_t$, has excess KL \res{B_main.oracle.ic_unigram}. No amount of training,
+width or number of heads moves a one-layer NoPE model below this floor; whatever is gained below it must come from
+composing attention across layers or iterations.
+
+With positional information a single layer is no longer confined to a function of the frequencies (attention can
+then single out, say, the previous token), and no equally simple floor is available. The known obstruction is one
+of size: \citet{sanford2024one} prove by a communication-complexity argument that a one-layer transformer solving
+the induction-heads task must be exponentially larger than a two-layer transformer that solves it. Empirically (\Cref{sec:exp}) one layer with positions settles slightly below the floor
+of \Cref{cor:floor} but far from Bayes.
+
+\paragraph{Two passes of one block suffice.}
+Depth is needed, but \emph{distinct} parameters per layer are not. Consider a simplified looped block without
+normalisation: the residual stream is $h_t=[\cur_t\mid\prev_t\mid\out_t]\in\R^{3V}$ with $h_t^{0}=[e(x_t)\mid 0\mid 0]$;
+attention has two heads that read the block input in parallel, with scores
+\[
+  \text{head A: } s^A_{tj}=\beta\,\ind{t-j=1},\qquad \text{head B: } s^B_{tj}=\beta\,\langle\prev_j,\cur_t\rangle,
+\]
+causal softmax weights, and output maps that copy $\cur_j$ into the $\prev$ slot (head A) and into the $\out$ slot
+(head B); the MLP is the width-$V$ ReLU map $\out_t\leftarrow\out_t-\mathrm{ReLU}\big(\out_t-(\mathbf 1^\top\prev_t-1)\mathbf 1\big)$.
+
+\begin{proposition}[A looped induction circuit]
+\label{prop:loop}
+Adopt the convention $x_{-1}:=x_0$ and let $M_t=\{0\le j\le t:\ x_{j-1}=x_t\}$ and
+$f_t=|M_t|^{-1}\sum_{j\in M_t}e(x_j)$, the empirical distribution of the tokens that followed earlier
+occurrences of $x_t$. For the block above, applied $K\ge 2$ times with one set of weights,
+\[
+  \max_{t:\,M_t\neq\emptyset}\ \Big\|\tfrac{1}{K-1}\,\out^{(K)}_t-f_t\Big\|_1\;\le\;c\,K\,T\beta e^{-\beta}
+\]
+for all sequences of length at most $T$, all $\beta\ge\beta_0(T,K)$ and an absolute constant $c$.
+In the first iteration head B attends uniformly and the MLP erases what it wrote; from the second iteration on,
+head B is an induction head.
+\end{proposition}
+
+The construction is checked numerically in the code release (the error falls from $\res{constr.err10}$ at
+$\beta=10$ to $\res{constr.err30}$ at $\beta=30$, for $K\in\{2,3,6\}$). The same head B plays two roles: with an
+empty $\prev$ slot it is a uniform averager, and once head A has filled the slot it becomes an induction head.
+Weight tying therefore does not prevent the previous-token $\to$ induction composition, because the composition is
+between \emph{heads}, and the residual stream tells the second pass that the first has happened. Two observations
+follow. First, $f_t$ is the plug-in estimate $N_t(x_t,\cdot)/N_t(x_t)$ (up to the single boundary term $j=0$);
+the Bayes predictor \eqref{eq:bayes} shrinks it towards uniform with weight $V\alpha/(N_t(x_t)+V\alpha)$, which
+needs the \emph{count} $N_t(x_t)$, while normalised attention delivers frequencies. Absolute positions make
+counts available ($n_t=(t+1)\cdot n_t/(t+1)$); relative positions do not, which is our working explanation for the
+small residual gap between RoPE and learned-position models in \Cref{sec:exp}. Second, the same weights are
+correct for every $K\ge2$ up to the known factor $K-1$, so nothing in the mechanism forces a trained looped model
+to break when it is run for more iterations than it was trained with; whether trained models actually have this
+property is an empirical question (\Cref{sec:extrap}).
