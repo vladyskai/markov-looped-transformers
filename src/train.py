@@ -175,11 +175,13 @@ def evaluate(ens: Ensemble, es: EvalSet, chunk: int = 512, **fw) -> dict:
 
 
 # --------------------------------------------------------------------------- training
-def lr_factor(step: int, steps: int, warmup: int, schedule: str) -> float:
+def lr_factor(step: int, steps: int, warmup: int, schedule: str, min_frac: float = 0.0) -> float:
+    """Linear warm-up, then constant or cosine decay from 1 to ``min_frac``."""
     if step < warmup:
         return (step + 1) / warmup
     if schedule == "cosine":
-        return 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, steps - warmup)))
+        c = 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, steps - warmup)))
+        return min_frac + (1 - min_frac) * c
     return 1.0
 
 
@@ -237,8 +239,8 @@ def train_job(job: dict, out_dir: Path | None, device="cuda", verbose=True) -> d
         tg = x[:, :, 1:][:, :, loss_mask]
         loss = F.cross_entropy(lg.reshape(-1, task.V), tg.reshape(-1), reduction="none").view(E, -1).mean(1)
         loss.sum().backward()
-        gn = opt.step(lr_factor(step, steps, tcfg.get("warmup", 0), tcfg.get("schedule", "constant")),
-                      tcfg.get("grad_clip"))
+        gn = opt.step(lr_factor(step, steps, tcfg.get("warmup", 0), tcfg.get("schedule", "constant"),
+                                tcfg.get("lr_min_frac", 0.0)), tcfg.get("grad_clip"))
         acc_loss += loss.detach(); acc_gn += gn; acc_n += 1
         if (step + 1) % 50 == 0:
             torch.cuda.synchronize() if device == "cuda" else None

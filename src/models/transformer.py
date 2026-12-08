@@ -32,13 +32,16 @@ class ModelConfig:
     max_len: int = 128
     mlp_ratio: int = 4
     tie_embeddings: bool = False
-    norm: str = "pre"               # pre | post
+    norm: str = "pre"               # pre | post | none (no LayerNorm anywhere)
+    bias: bool = True               # False: no biases in LayerNorm / attention / MLP (output head keeps its bias)
+    act: str = "gelu"               # gelu | relu
     max_loops: int = 0              # number of L3 step embeddings (defaults to n_loops)
 
     def __post_init__(self):
         assert self.loop_variant in ("none", "L1", "L2", "L3")
         assert self.pos_enc in ("rope", "learned", "none")
         assert self.d_model % self.n_heads == 0
+        assert self.norm in ("pre", "post", "none") and self.act in ("gelu", "relu")
         if self.loop_variant == "none":
             assert self.n_loops == 1, "unrolled models use n_loops = 1"
         if self.max_loops == 0:
@@ -64,16 +67,20 @@ def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.T
     return torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1).flatten(-2)
 
 
+def make_norm(cfg: ModelConfig) -> nn.Module:
+    return nn.Identity() if cfg.norm == "none" else nn.LayerNorm(cfg.d_model, bias=cfg.bias)
+
+
 class Block(nn.Module):
     def __init__(self, cfg: ModelConfig):
         super().__init__()
         d = cfg.d_model
         self.cfg = cfg
-        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
-        self.qkv = nn.Linear(d, 3 * d)
-        self.proj = nn.Linear(d, d)
-        self.fc = nn.Linear(d, cfg.mlp_ratio * d)
-        self.fc_out = nn.Linear(cfg.mlp_ratio * d, d)
+        self.ln1, self.ln2 = make_norm(cfg), make_norm(cfg)
+        self.qkv = nn.Linear(d, 3 * d, bias=cfg.bias)
+        self.proj = nn.Linear(d, d, bias=cfg.bias)
+        self.fc = nn.Linear(d, cfg.mlp_ratio * d, bias=cfg.bias)
+        self.fc_out = nn.Linear(cfg.mlp_ratio * d, d, bias=cfg.bias)
 
     def attn(self, x, site, tap, ablate):
         B, T, d = x.shape
@@ -105,11 +112,12 @@ class Block(nn.Module):
         return self.proj(z.transpose(1, 2).reshape(B, T, d))
 
     def mlp(self, x):
-        return self.fc_out(F.gelu(self.fc(x)))
+        h = self.fc(x)
+        return self.fc_out(F.gelu(h) if self.cfg.act == "gelu" else F.relu(h))
 
     def forward(self, x, site=0, tap=None, ablate=None):
         zero_mlp = bool(ablate) and ablate.get((site, "mlp")) == "zero"
-        if self.cfg.norm == "pre":
+        if self.cfg.norm in ("pre", "none"):  # with norm == "none" ln1/ln2 are identities
             x = x + self.attn(self.ln1(x), site, tap, ablate)
             if not zero_mlp:
                 x = x + self.mlp(self.ln2(x))
@@ -130,7 +138,7 @@ class Transformer(nn.Module):
         if cfg.loop_variant == "L3":
             self.step_emb = nn.Parameter(torch.zeros(cfg.max_loops, d))
         self.blocks = nn.ModuleList([Block(cfg) for _ in range(cfg.n_layers)])
-        self.ln_f = nn.LayerNorm(d)
+        self.ln_f = make_norm(cfg)
         if cfg.tie_embeddings:
             self.unembed_bias = nn.Parameter(torch.zeros(cfg.vocab_size))
         else:

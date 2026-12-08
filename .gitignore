@@ -4,7 +4,6 @@ __pycache__/
 .pytest_cache/
 # large binary artifacts are reproducible from run_all.sh; metrics (.json/.parquet) are tracked
 results/**/*.pt
-results/**/*.npz
 paper/*.aux
 paper/*.log
 paper/*.out
