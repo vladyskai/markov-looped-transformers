@@ -1,0 +1,31 @@
+# Grokking check on Regime A: only 256 training sequences, weight decay sweep, long training, dense logging.
+name: A_grok
+task:
+  type: sparse_lag
+  V: 16
+  T: 64
+  lags: [1, 5]
+  kernel_alpha: 0.3
+  kernel_seed: 0
+  n_train: 256
+  data_seed: 0
+model: {d_model: 64, n_heads: 2, mlp_ratio: 4, pos_enc: rope}
+train: {steps: 20000, batch_size: 64, eval_every: 100, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
+  n_eval_curve: 512, n_eval_final: 4096}
+lrs: [0.0003, 0.001]
+seeds: [0, 1, 2, 3, 4]
+axes:
+  arch:
+  - name: L1
+    model: {n_layers: 1}
+  - name: L2
+    model: {n_layers: 2}
+  - name: loopL1_K2
+    model: {n_loops: 2, loop_variant: L1}
+  wd:
+  - name: wd0.0
+    train: {weight_decay: 0.0}
+  - name: wd0.1
+    train: {weight_decay: 0.1}
+  - name: wd1.0
+    train: {weight_decay: 1.0}

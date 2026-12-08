@@ -1,0 +1,39 @@
+# Regime A: fixed sparse-lag chain, V=16, parents (t-1, t-5) -> 16^5 contexts; 2048 training sequences.
+name: A_V16
+task:
+  type: sparse_lag
+  V: 16
+  T: 64
+  lags: [1, 5]
+  kernel_alpha: 0.3
+  kernel_seed: 0
+  n_train: 2048
+  data_seed: 0
+model: {d_model: 64, n_heads: 2, mlp_ratio: 4}
+train: {steps: 12000, batch_size: 64, eval_every: 200, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
+  n_eval_curve: 512, n_eval_final: 4096}
+lrs: [0.0001, 0.0003, 0.001]
+seeds: [0, 1, 2, 3, 4]
+axes:
+  arch:
+  - name: L1
+    model: {n_layers: 1}
+  - name: L2
+    model: {n_layers: 2}
+  - name: L4
+    model: {n_layers: 4}
+  - name: loopL1_K2
+    model: {n_loops: 2, loop_variant: L1}
+  - name: loopL2_K2
+    model: {n_loops: 2, loop_variant: L2}
+  - name: loopL3_K2
+    model: {n_loops: 2, loop_variant: L3}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
+  pe:
+  - name: rope
+    model: {pos_enc: rope}
+  - name: learned
+    model: {pos_enc: learned}
+  - name: none
+    model: {pos_enc: none}

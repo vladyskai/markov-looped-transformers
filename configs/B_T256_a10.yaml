@@ -1,4 +1,4 @@
-# Regime B at T=256, Dirichlet(1.0); batch 32 x 256 tokens.
+# Regime B at T=256, Dirichlet(1.0); batch 32 x 256 tokens (RoPE).
 name: B_T256_a10
 task: {type: icl_markov, V: 3, T: 256, alpha: 1.0}
 model: {d_model: 64, n_heads: 2, mlp_ratio: 4}
@@ -12,20 +12,14 @@ axes:
     model: {n_layers: 1}
   - name: L2
     model: {n_layers: 2}
-  - name: L4
-    model: {n_layers: 4}
   - name: loopL1_K2
     model: {n_loops: 2, loop_variant: L1}
-  - name: loopL1_K4
-    model: {n_loops: 4, loop_variant: L1}
   - name: loopL2_K2
     model: {n_loops: 2, loop_variant: L2}
-  - name: loopL2_K4
-    model: {n_loops: 4, loop_variant: L2}
   - name: loopL3_K2
     model: {n_loops: 2, loop_variant: L3}
-  - name: loopL3_K4
-    model: {n_loops: 4, loop_variant: L3}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
   pe:
   - name: rope
     model: {pos_enc: rope}

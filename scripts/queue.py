@@ -1,6 +1,8 @@
 """Run python-module commands one after another, detached from any terminal.
 
-    python scripts/queue.py TAG "src.train configs/B_main.yaml" "src.analysis.extrapolate B_main" ...
+    python scripts/queue.py TAG[:AFTER] "src.train configs/B_main.yaml" "src.analysis.extrapolate B_main" ...
+
+With TAG:AFTER the queue first waits for logs/<AFTER>.done (a previous queue) to appear.
 
 Each command's output is appended to logs/<TAG>.log; logs/<TAG>.done is written when all finish
 (contains the exit codes). Used to keep the single GPU busy with one job at a time.
@@ -12,6 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 tag, cmds = sys.argv[1], sys.argv[2:]
+tag, _, after = tag.partition(":")
+while after and not (ROOT / "logs" / f"{after}.done").exists():
+    time.sleep(10)
 log = ROOT / "logs" / f"{tag}.log"
 done = ROOT / "logs" / f"{tag}.done"
 done.unlink(missing_ok=True)
