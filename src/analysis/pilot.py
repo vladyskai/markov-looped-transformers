@@ -37,7 +37,9 @@ def main():
         for m in r["members"]:
             c = df[(df.lr == m["lr"]) & (df.seed == m["seed"])]
             traj = " ".join(f"{v:.3f}" for v in c[key].iloc[:: max(1, len(c) // 12)])
-            extra = "".join(f" {k.split('/')[1]}={m[f'test/kl_{prim}/{k.split(chr(47))[1]}']:.4f}" for k in m if k.startswith(f"test/kl_{prim}/") and not k.endswith("/all"))
+            extra = "".join(f" {k.split('/')[-1]}={v:.4f}" for k, v in m.items()
+                            if (k.startswith(f"test/kl_{prim}/") or k.startswith(f"train/kl_{prim}/")) and not k.endswith("/all"))
+            extra += f" train={m[f'train/kl_{prim}/all']:.4f}" if f"train/kl_{prim}/all" in m else ""
             print(f"    lr={m['lr']:.0e} seed={m['seed']} final KL={m[f'test/kl_{prim}/all']:.4f}{extra} gn={c.grad_norm.iloc[-1]:.2f} | {traj}")
 
 

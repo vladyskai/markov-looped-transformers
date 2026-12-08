@@ -32,6 +32,15 @@ def check(out, name, value, tol=TOL, extra=None):
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}: |d| = {abs(value):.2e} (tol {tol:.0e})", flush=True)
 
 
+def normal_z(p_hat, p, n):
+    """max |z| of binomial frequencies, restricted to cells where the normal approximation holds
+    (expected successes and failures both >= 20); cells with p ~ 1e-9 have near-zero variance and
+    a single observation would otherwise produce a meaningless z-score."""
+    ok = (n * p >= 20) & (n * (1 - p) >= 20)
+    z = (p_hat - p).abs() / torch.sqrt((p * (1 - p)).clamp(min=1e-300) / n)
+    return z[ok].max() if ok.any() else torch.tensor(0.0)
+
+
 # --------------------------------------------------------------------------- first-order kernels
 def verify_fixed_kernel(out, label, P, seed=0):
     """10^6 stationary chains from one kernel: frequencies, entropy rate and unigram loss.
@@ -56,7 +65,7 @@ def verify_fixed_kernel(out, label, P, seed=0):
     n = trans.sum()
     mc_rate = float(-(trans * torch.log(Pt)).sum() / n)            # MC cross-entropy of the true kernel
     mc_uni = float(-(tok.cpu() * torch.log(pi)).sum() / tok.sum())  # MC cross-entropy of the unigram
-    z = ((Phat - Pt) / torch.sqrt(Pt * (1 - Pt) / trans.sum(-1, keepdim=True))).abs().max()
+    z = normal_z(Phat, Pt, trans.sum(-1, keepdim=True))
     check(out, f"{label}: stationary distribution", float((pihat - pi).abs().max()))
     check(out, f"{label}: transition kernel", float((Phat - Pt).abs().max()),
           extra={"max_abs_z": float(z), "chain_length": T, "min_state_visits": float(trans.sum(-1).min())})
@@ -199,7 +208,7 @@ def verify_sparse(out, V, lags, seed=0, n_chains=N_SEQ):
     counts = counts.view(V, V, V)
     n_ctx = counts.sum(-1)
     Khat = counts / n_ctx[..., None]
-    z = ((Khat - K) / torch.sqrt((K * (1 - K)).clamp(min=1e-30) / n_ctx[..., None])).abs().max()
+    z = normal_z(Khat, K, n_ctx[..., None])
     mc_rate = float(-(counts * torch.log(K)).sum() / counts.sum())
     check(out, f"{label}: token stationary distribution (power iteration)", float((counts.sum((0, 1)) / counts.sum() - tok_th).abs().max()))
     check(out, f"{label}: parent-pair stationary distribution", float((n_ctx / counts.sum() - pair).abs().max()))

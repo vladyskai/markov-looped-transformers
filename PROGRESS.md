@@ -28,3 +28,64 @@ PyTorch 2.11.0+cu128 (float32 models, float64 metrics), MiKTeX 25.12 (pdfTeX 4.2
   `h_0` as initial state would feed `2 h_0` to the first iteration).
 * **Collapse criterion** (fixed in `src/analysis/aggregate.py` before the sweeps): a run has
   *escaped* iff its excess KL is below half the excess KL of the unigram-type oracle.
+
+## Milestone 0 - Environment, analytical oracles, data verification: **PASS**
+
+Commands: `python -m pytest tests -q` (24 passed) and `python -m src.analysis.verify_m0`
+(output in `logs/q1.log`, numbers in `results/m0/verification.json`).
+
+| Criterion | Evidence | Verdict |
+|---|---|---|
+| 1. Empirical frequencies match stationary laws and kernels within 1e-3; analytical entropy / KL formulas match Monte Carlo within 1e-3; no NaN/Inf with zero counts | 60 checks, 0 failed, largest discrepancy 5.15e-4 (Regime A, V=32 kernel entry) | PASS |
+| 2. Exact Bayes predictor strictly beats plug-in bigram and unigram baselines on held-out sequences, p < 1e-6 | 12 paired tests (4 configs x 3 baselines, 8192 sequences each): all gaps positive, smallest t = 108, every p (t-test and Wilcoxon) below floating-point resolution | PASS |
+| 3. GPU micro-benchmark | 546 member-steps/s (4.5 M tokens/s) on the 2-layer ensemble, 18.3x the CPU | PASS |
+
+What the checks cover (each on 10^6 independent sequences unless noted):
+
+* Regime 0 / fixed kernels (binary (0.5, 0.8), binary (0.2, 0.3), one Dirichlet(1.0) and one
+  Dirichlet(0.2) 3-state kernel): stationary distribution, transition kernel, entropy rate
+  `sum_a pi_a H(P_a)` vs Monte-Carlo cross-entropy, unigram loss `H(pi)`.
+* Regime B (V=3; T in {128, 256}; alpha in {1.0, 0.2}): next-token frequencies vs the per-sequence
+  kernel, `E[H(P_a)] = psi(V alpha + 1) - psi(alpha + 1)`, and the risk identities
+  `CE(q) - CE(Bayes) = E KL(Bayes || q)` for q in {plug-in, in-context unigram, global unigram} and
+  `CE(Bayes) - CE(kernel) = E KL(kernel || Bayes)`. One-sample-per-sequence statistics (law of x_0,
+  Dirichlet moments, cross-entropy at input positions 0 and 1 vs closed forms) use 10^8 sequences.
+* Regime A (V=16 lags (1,5); V=32 lags (1,4)): exact stationary law over all V^m = 1,048,576
+  states by power iteration vs simulation (2.6e9 and 8.0e9 transitions), all V^3 kernel entries,
+  entropy rate.
+* Scan sampler == sequential sampler (exact equality), brute-force transition counts, finite and
+  normalised oracle outputs on constant / periodic sequences (unit tests).
+
+Oracle cross-entropies (nats/token, 10^6 sequences):
+
+| Regime B config | true kernel | Bayes | plug-in | in-context unigram | global unigram |
+|---|---|---|---|---|---|
+| T=128, alpha=1.0 | 0.8195 | 0.8770 | 1.1024 | 1.0038 | 1.0986 |
+| T=128, alpha=0.2 | 0.3656 | 0.4224 | 0.4966 | 0.6994 | 1.0986 |
+| T=256, alpha=1.0 | 0.8190 | 0.8552 | 0.9721 | 0.9936 | 1.0986 |
+| T=256, alpha=0.2 | 0.3636 | 0.3974 | 0.4374 | 0.6809 | 1.0986 |
+
+Regime A entropy rates: 1.8429 nats (V=16; unigram entropy 2.7680) and 2.4859 nats (V=32;
+unigram entropy 3.4642).
+
+GPU micro-benchmark (15-member ensembles, batch 64 x 128 tokens, float32):
+
+| Model | params | FLOPs/token | member-steps/s | tokens/s | peak VRAM |
+|---|---|---|---|---|---|
+| 1 layer | 50,499 | 131,456 | 942 | 7.72 M | 0.9 GB |
+| 2 layers | 100,483 | 262,528 | 546 | 4.48 M | 1.6 GB |
+| 4 layers | 200,451 | 524,672 | 286 | 2.34 M | 2.9 GB |
+| looped K=2 | 50,499 | 262,528 | 554 | 4.54 M | 1.6 GB |
+| looped K=6 | 50,499 | 786,816 | 199 | 1.63 M | 4.2 GB |
+
+**Failures encountered and fixed (root causes).** The first run failed 3 of 72 checks. All three
+were Monte-Carlo checks whose sample size made the 1e-3 tolerance only 1-2 standard errors: a
+kernel row of a sparse fixed kernel whose state is visited rarely (|d| = 4.6e-3), and two
+statistics that receive one sample per sequence (law of x_0: 1.1e-3; cross-entropy at position 0:
+1.1e-3). Fix: sample sizes are now set *before* sampling so that 1e-3 is at least 5 standard
+errors (chain length chosen from the analytic stationary law so the rarest state gets >= 6.25e6
+visits; 10^8 short sequences for per-sequence statistics). The tolerance itself was not changed.
+A second run "failed" only the throughput criterion because a pilot job was sharing the GPU; it
+was repeated on an idle GPU. One reported z-score (13.8 for a Regime A kernel cell) came from
+cells with p ~ 1e-9 where the normal approximation is meaningless; the z-score is now restricted
+to cells with >= 20 expected successes and failures (absolute discrepancies were never affected).

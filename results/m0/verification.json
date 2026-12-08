@@ -109,18 +109,6 @@
    "pass": true
   },
   {
-   "name": "B(V=3,T=128,alpha=1.0): E[P_ab] = 1/V",
-   "abs_discrepancy": 0.0004019643104566373,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=128,alpha=1.0): Var[P_ab] Dirichlet formula",
-   "abs_discrepancy": 0.00014852309653497903,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
    "name": "B(V=3,T=128,alpha=1.0): next-token freq vs kernel (per current token)",
    "abs_discrepancy": 0.0001785862457943406,
    "tolerance": 0.001,
@@ -153,18 +141,6 @@
   {
    "name": "B(V=3,T=128,alpha=1.0): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
    "abs_discrepancy": 2.8161493911382784e-05,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=128,alpha=0.2): E[P_ab] = 1/V",
-   "abs_discrepancy": 0.0005394289750589865,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=128,alpha=0.2): Var[P_ab] Dirichlet formula",
-   "abs_discrepancy": 0.00027270932226436395,
    "tolerance": 0.001,
    "pass": true
   },
@@ -205,18 +181,6 @@
    "pass": true
   },
   {
-   "name": "B(V=3,T=256,alpha=1.0): E[P_ab] = 1/V",
-   "abs_discrepancy": 0.0004820627897573204,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=256,alpha=1.0): Var[P_ab] Dirichlet formula",
-   "abs_discrepancy": 0.00010686106063167305,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
    "name": "B(V=3,T=256,alpha=1.0): next-token freq vs kernel (per current token)",
    "abs_discrepancy": 6.014456045313346e-05,
    "tolerance": 0.001,
@@ -249,18 +213,6 @@
   {
    "name": "B(V=3,T=256,alpha=1.0): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
    "abs_discrepancy": 7.940969112080198e-06,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=256,alpha=0.2): E[P_ab] = 1/V",
-   "abs_discrepancy": 0.0008070978790326588,
-   "tolerance": 0.001,
-   "pass": true
-  },
-  {
-   "name": "B(V=3,T=256,alpha=0.2): Var[P_ab] Dirichlet formula",
-   "abs_discrepancy": 0.00019718669584589676,
    "tolerance": 0.001,
    "pass": true
   },
@@ -308,6 +260,19 @@
    "std_error": 4.714045207910317e-05
   },
   {
+   "name": "B(V=3,alpha=1.0) early positions: E[P_ab] = 1/V",
+   "abs_discrepancy": 5.447554986592884e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 2.3570226039551585e-05
+  },
+  {
+   "name": "B(V=3,alpha=1.0) early positions: Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 1.2387556258396104e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
    "name": "B(V=3,alpha=1.0) early positions: kernel CE at position 0 vs psi formula",
    "abs_discrepancy": 3.441263256798166e-05,
    "tolerance": 0.001,
@@ -333,6 +298,19 @@
    "tolerance": 0.001,
    "pass": true,
    "std_error": 4.714045207910317e-05
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: E[P_ab] = 1/V",
+   "abs_discrepancy": 4.8329081371090155e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 3.7267799624996494e-05
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 1.6638884676012378e-05,
+   "tolerance": 0.001,
+   "pass": true
   },
   {
    "name": "B(V=3,alpha=0.2) early positions: kernel CE at position 0 vs psi formula",
@@ -566,10 +544,10 @@
   }
  },
  "provenance": {
-  "code_hash": "42fdf22396df7cdd",
+  "code_hash": "f60b06787e87f593",
   "git": {
-   "commit": "HEAD",
-   "dirty": true
+   "commit": "4425d8b0987f3bb35a6d68664f8e6ae0a22d7fa6",
+   "dirty": false
   },
   "torch": "2.11.0+cu128",
   "cuda": "12.8",
@@ -583,59 +561,59 @@
  "benchmark": {
   "gpu": {
    "L1": {
-    "ensemble_steps_per_s": 61.88449678740261,
-    "member_steps_per_s": 928.2674518110392,
-    "tokens_per_s": 7604366.965236033,
+    "ensemble_steps_per_s": 62.82585150666473,
+    "member_steps_per_s": 942.387772599971,
+    "tokens_per_s": 7720040.633138962,
     "n_params": 50499,
     "flops_per_token": 131456,
     "peak_vram_mb": 929.220703125
    },
    "L2": {
-    "ensemble_steps_per_s": 35.763094672838015,
-    "member_steps_per_s": 536.4464200925702,
-    "tokens_per_s": 4394569.073398335,
+    "ensemble_steps_per_s": 36.4185444936208,
+    "member_steps_per_s": 546.2781674043121,
+    "tokens_per_s": 4475110.747376124,
     "n_params": 100483,
     "flops_per_token": 262528,
     "peak_vram_mb": 1600.00830078125
    },
    "L4": {
-    "ensemble_steps_per_s": 18.805460476556693,
-    "member_steps_per_s": 282.0819071483504,
-    "tokens_per_s": 2310814.9833592866,
+    "ensemble_steps_per_s": 19.05860733234281,
+    "member_steps_per_s": 285.8791099851421,
+    "tokens_per_s": 2341921.6689982843,
     "n_params": 200451,
     "flops_per_token": 524672,
     "peak_vram_mb": 2941.81201171875
    },
    "loop_L1_K2": {
-    "ensemble_steps_per_s": 36.35293317991451,
-    "member_steps_per_s": 545.2939976987176,
-    "tokens_per_s": 4467048.4291478945,
+    "ensemble_steps_per_s": 36.945830551897316,
+    "member_steps_per_s": 554.1874582784598,
+    "tokens_per_s": 4539903.658217142,
     "n_params": 50499,
     "flops_per_token": 262528,
     "peak_vram_mb": 1591.126953125
    },
    "loop_L1_K6": {
-    "ensemble_steps_per_s": 13.075146036553623,
-    "member_steps_per_s": 196.12719054830433,
-    "tokens_per_s": 1606673.944971709,
+    "ensemble_steps_per_s": 13.277639536442,
+    "member_steps_per_s": 199.16459304663002,
+    "tokens_per_s": 1631556.346237993,
     "n_params": 50499,
     "flops_per_token": 786816,
     "peak_vram_mb": 4238.751953125
    }
   },
-  "cpu_L2_member_steps_per_s": 28.240027368698332,
-  "gpu_cpu_speedup_L2": 18.995959638735172,
+  "cpu_L2_member_steps_per_s": 29.931295703363304,
+  "gpu_cpu_speedup_L2": 18.25106981061726,
   "criterion": "speed-up > 5x and > 300 member-steps/s on the 2-layer ensemble",
   "pass": true
  },
  "summary": {
-  "n_checks": 64,
+  "n_checks": 60,
   "n_failed": 0,
-  "max_discrepancy": 0.0008070978790326588,
+  "max_discrepancy": 0.0005150188161485436,
   "criterion_1_frequencies_and_formulas": true,
   "criterion_2_bayes_beats_baselines": true,
   "criterion_3_throughput": true,
-  "seconds": 184.90153908729553,
+  "seconds": 181.91069054603577,
   "PASS": true
  }
 }
