@@ -5,12 +5,15 @@ Outputs (results/summary/):
   configs.parquet   one row per (sweep, job, lr): mean/std over seeds, escape fraction
   best.parquet      one row per (sweep, job): the learning rate with the lowest mean excess KL on
                     the *curve* evaluation set (disjoint from the final set used for reporting)
+  oracles.parquet   reference predictors (Bayes, kernel, unigram, ...) on the curve and final sets
 
 Definitions
   excess KL   KL(reference || model) for the task's primary reference (exact Bayes in Regime B,
               the true kernel in Regimes 0 and A), nats/token on the final evaluation set.
   escaped     excess KL < 1/2 * excess KL of the task's unigram-type oracle (in-context unigram
               in Regime B, stationary unigram in Regime 0, lag-1 oracle in Regime A).
+  escape_step first evaluation step from which the excess KL on the curve set stays below that
+              threshold until the end of training (NaN if it never does).
 
     python -m src.analysis.aggregate
 """
@@ -41,7 +44,8 @@ def collect(results: Path = ROOT / "results") -> pd.DataFrame:
         arch = job["name"].split("__")[0]
         for m in r["members"]:
             c = curves[(curves.lr == m["lr"]) & (curves.seed == m["seed"])]
-            below = c[c[key] < thr]
+            above = c[c[key] >= thr]   # escape step: first evaluation after which the curve stays below the threshold
+            later = c[c.step > above.step.max()] if len(above) else c
             rows.append({
                 "sweep": job["sweep"], "job": job["name"], "arch": arch,
                 "task": job["task"]["type"], "T": job["task"]["T"], "alpha": job["task"].get("alpha", np.nan),
@@ -52,12 +56,41 @@ def collect(results: Path = ROOT / "results") -> pd.DataFrame:
                 "lr": m["lr"], "seed": m["seed"], "n_params": r["n_params"], "flops_per_token": r["flops_per_token"],
                 "excess_kl": m[key], "ce": m["test/ce/all"], "select_kl": float(last.loc[(m["lr"], m["seed"]), key]),
                 "collapse_threshold": thr, "escaped": bool(m[key] < thr), "diverged": m["diverged"],
-                "escape_step": float(below.step.min()) if len(below) else np.nan,
+                "escape_step": float(later.step.min()) if len(later) else np.nan,
                 "final_grad_norm": float(c.grad_norm.iloc[-1]), "max_grad_norm": float(c.grad_norm.max()),
                 "member_wall_s": r["wall_time_s"] / r["ensemble_size"],
                 **{k.replace("test/", ""): v for k, v in m.items() if k.startswith("test/kl_") and k != key},
                 **{k: v for k, v in m.items() if k.startswith("train/")},
             })
+    return pd.DataFrame(rows)
+
+
+def oracle_table(results: Path = ROOT / "results") -> pd.DataFrame:
+    """Cross-entropy and excess KL of every reference predictor on the evaluation sets of each job:
+    the *final* set (copied from final.json) and the *curve* set used for learning curves (recomputed
+    here from the job's task config; the sets are deterministic functions of the config and seed)."""
+    from ..data.markov import SparseLagTask
+    from ..data.oracles import make_eval_set, make_task, sparse_lag_eval
+    from ..train import EVAL_SEED
+    rows, cache = [], {}
+    for fj in sorted(results.glob("*/*/final.json")):
+        r = json.loads(fj.read_text())
+        job = r["job"]
+        n = job["train"].get("n_eval_curve", 512)
+        ck = json.dumps([job["task"], n], sort_keys=True)
+        if ck not in cache:
+            task = make_task(job["task"])
+            sets = {"test": make_eval_set(task, n, EVAL_SEED, "cpu")}
+            if isinstance(task, SparseLagTask):
+                sets["train"] = sparse_lag_eval(task, task.train_x[:n])
+            cache[ck] = {sn: (es.oracle_ce(), es.oracle_kl(es.primary)) for sn, es in sets.items()}
+        both = {"curve": cache[ck], "final": {sn: (r["oracle_ce"][sn], r["oracle_kl"][sn]) for sn in r["oracle_ce"]}}
+        for which, d in both.items():
+            for split, (ce, kl) in d.items():
+                for k, v in ce.items():
+                    ref, mask = k.split("/")
+                    rows.append({"sweep": job["sweep"], "job": job["name"], "set": which, "split": split, "oracle": ref,
+                                 "mask": mask, "ce": v, "excess_kl": kl.get(k, 0.0 if ref == r["primary_ref"] else np.nan)})
     return pd.DataFrame(rows)
 
 
@@ -97,6 +130,7 @@ def main():
     runs.to_parquet(out / "runs.parquet", index=False)
     cfg.to_parquet(out / "configs.parquet", index=False)
     best.to_parquet(out / "best.parquet", index=False)
+    oracle_table().to_parquet(out / "oracles.parquet", index=False)
     pd.set_option("display.width", 250); pd.set_option("display.max_rows", 500)
     print(best[["sweep", "job", "lr", "n_params", "kl_mean", "kl_std", "escape_frac", "escape_step", "n_diverged"]].to_string(index=False))
 

@@ -92,7 +92,126 @@ def fig1():
     save(fig, "fig1_architectures")
 
 
-FIGS = {"fig1": fig1}
+# --------------------------------------------------------------------------- data access helpers
+_cache = {}
+
+
+def table(name):
+    if name not in _cache:
+        _cache[name] = pd.read_parquet(RES / "summary" / f"{name}.parquet")
+    return _cache[name]
+
+
+def best_row(sweep, job):
+    b = table("best")
+    return b[(b.sweep == sweep) & (b.job == job)].iloc[0]
+
+
+def curve(sweep, job, key, lr=None):
+    """Learning curves of one job at its selected learning rate: (steps, [seeds, steps] values)."""
+    lr = best_row(sweep, job).lr if lr is None else lr
+    c = pd.read_parquet(RES / sweep / job / "curves.parquet")
+    c = c[np.isclose(c.lr, lr)].pivot(index="step", columns="seed", values=key)
+    return c.index.to_numpy(), c.to_numpy().T
+
+
+def oracle_value(sweep, job, oracle, which="curve", split="test", mask="all", col="excess_kl"):
+    o = table("oracles")
+    return float(o[(o.sweep == sweep) & (o.job == job) & (o.set == which) & (o.split == split) & (o.oracle == oracle)
+                   & (o["mask"] == mask)][col].iloc[0])
+
+
+def seed_band(ax, x, Y, style, label=None, lw=1.2, alpha=0.2):
+    """Median over seeds with a min-max band (every seed lies inside the band)."""
+    ax.fill_between(x, Y.min(0), Y.max(0), color=style["color"], alpha=alpha, lw=0)
+    ax.plot(x, np.median(Y, 0), color=style["color"], ls=style["ls"], lw=lw, label=label)
+
+
+def hline(ax, y, style, label=None):
+    ax.axhline(y, color=style["color"], ls=style["ls"], lw=0.8, label=label, zorder=1)
+
+
+PE_NAME = {"rope": "RoPE", "learned": "learned absolute PE", "none": "no PE"}
+
+
+# --------------------------------------------------------------------------- Figure 2 (dynamics)
+def dynamics_panel(ax, sweep, jobs, key, oracles, skip0=True):
+    for job, fam, label in jobs:
+        x, Y = curve(sweep, job, key)
+        if skip0:
+            x, Y = x[1:], Y[:, 1:]
+        seed_band(ax, x, Y, FAMILY[fam], label)
+    for name in oracles:
+        hline(ax, oracle_value(sweep, jobs[0][0], name), ORACLE[name], ORACLE[name]["label"])
+    ax.set_xscale("log"); ax.set_yscale("log")
+
+
+def fig2():
+    """Training dynamics in Regime B (T = 128, alpha = 1): excess KL to the Bayes predictor."""
+    fig, axes = plt.subplots(1, 3, figsize=(W2, 2.25), sharey=True)
+    for ax, pe, tag in zip(axes, ("rope", "learned", "none"), "abc"):
+        jobs = [(f"L1__{pe}", "L1", "1-layer"), (f"L2__{pe}", "unrolled", "Unrolled, $L=2$"),
+                (f"loopL1_K2__{pe}", "loopL1", "Looped L1, $K=2$")]
+        dynamics_panel(ax, "B_main", jobs, "test/kl_bayes/all", ("ic_unigram", "unigram"))
+        ax.set_title(f"({tag}) {PE_NAME[pe]}", loc="left")
+        ax.set_xlabel("training step")
+    axes[0].set_ylabel(r"excess KL to Bayes (nats/token)")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="outside lower center", ncol=5, columnspacing=1.2, handlelength=2.2)
+    save(fig, "fig2_dynamics")
+
+
+# --------------------------------------------------------------------------- Figure 3 (efficiency)
+def fig3():
+    """Excess KL against parameter count (top) and forward FLOPs per token (bottom), Regime B."""
+    from matplotlib.ticker import FuncFormatter
+    tab = table("table_main")
+    tab = tab[tab.sweep == "B_main"].copy()
+    tab["family"] = tab.arch.map(family_of)
+    offs = {"L1": 0.0, "unrolled": 0.0, "loopL1": -1.0, "loopL2": 0.0, "loopL3": 1.0}  # looped variants share x: spread
+    fig, axes = plt.subplots(2, 3, figsize=(W2, 3.9), sharey="col")
+    for j, pe in enumerate(("rope", "learned", "none")):
+        g = tab[tab.group == pe]
+        for i, xcol in enumerate(("n_params", "flops_per_token")):
+            ax = axes[i, j]
+            unit = g[xcol].min()
+            for fam in ("unrolled", "loopL1", "loopL2", "loopL3", "L1"):
+                d = g[g.family == fam].sort_values("depth")
+                if fam == "unrolled":  # draw the unrolled curve through the 1-layer model
+                    d = pd.concat([g[g.family == "L1"], d]).sort_values("depth")
+                st = FAMILY[fam]
+                x = d[xcol].to_numpy() + offs[fam] * unit * (0.09 if xcol == "n_params" else 0.07)
+                ax.errorbar(x, d.kl_mean, yerr=d.kl_std, color=st["color"], marker=st["marker"],
+                            ls=st["ls"] if len(d) > 1 and xcol != "n_params" or fam == "unrolled" else "none",
+                            lw=0.9, capsize=1.5, elinewidth=0.7, label=st["label"], zorder=3 if fam == "L1" else 2)
+            ax.set_yscale("log")
+            if xcol == "n_params":
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v / 1e3:.0f}k"))
+                ax.set_xlabel("parameters")
+                dl = g[g.family == "loopL3"].sort_values("depth")
+                x0 = dl.n_params.max() + 0.09 * unit
+                if dl.kl_mean.max() / dl.kl_mean.min() > 2.0:  # loop counts are visibly separated: label each
+                    for _, r in dl.iterrows():
+                        ax.annotate(f"$K{{=}}{int(r.depth)}$", (x0, r.kl_mean), xytext=(5, 0), textcoords="offset points",
+                                    fontsize=6, va="center", color=OI["grey"])
+                else:
+                    ks = ",".join(str(int(k)) for k in dl.depth)
+                    ax.text(0.97, 0.93, rf"looped points: $K\in\{{{ks}\}}$", transform=ax.transAxes, ha="right", va="top",
+                            fontsize=6, color=OI["grey"])
+            else:
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v / 1e6:.1f}M"))
+                ax.set_xlabel("forward FLOPs / token")
+            if i == 0:
+                ax.set_title(f"({'abc'[j]}) {PE_NAME[pe]}", loc="left")
+            if j == 0:
+                ax.set_ylabel("excess KL to Bayes (nats/token)")
+    h, l = axes[0, 0].get_legend_handles_labels()
+    order = [l.index(FAMILY[f]["label"]) for f in ("L1", "unrolled", "loopL1", "loopL2", "loopL3")]
+    fig.legend([h[k] for k in order], [l[k] for k in order], loc="outside lower center", ncol=5, columnspacing=1.2)
+    save(fig, "fig3_efficiency")
+
+
+FIGS = {"fig1": fig1, "fig2": fig2, "fig3": fig3}
 
 
 def main():
