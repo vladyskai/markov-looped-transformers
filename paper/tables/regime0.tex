@@ -1,0 +1,15 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{no LN, tied} & \multicolumn{2}{c}{no LN, untied} & \multicolumn{2}{c}{pre-LN, tied} & \multicolumn{2}{c}{pre-LN, untied} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Model & \ensuremath{10^{-3}} & \ensuremath{2\times10^{-3}} & \ensuremath{10^{-3}} & \ensuremath{2\times10^{-3}} & \ensuremath{10^{-3}} & \ensuremath{2\times10^{-3}} & \ensuremath{10^{-3}} & \ensuremath{2\times10^{-3}} \\
+\midrule
+1-layer & 0 & 4 & 20 & 20 & 20 & 20 & 20 & 20 \\
+\addlinespace[2pt]
+Unrolled, $L=2$ & 14 & 20 & 20 & 20 & 20 & 20 & 20 & 20 \\
+Looped L1, $K=2$ & 2 & 19 & 20 & 20 & 20 & 20 & 20 & 20 \\
+Looped L2, $K=2$ & 0 & 12 & 20 & 20 & 16 & 15 & 20 & 20 \\
+Looped L3, $K=2$ & 2 & 14 & 20 & 20 & 20 & 19 & 20 & 20 \\
+Looped L1, $K=4$ & 17 & 19 & 20 & 20 & 20 & 20 & 20 & 20 \\
+\bottomrule
+\end{tabular}

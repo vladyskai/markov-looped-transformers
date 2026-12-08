@@ -378,7 +378,7 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
     f = float(es.masks["unseen"].sum() / es.masks["all"].sum())
     N.put(f"{tag}.pct_test_unseen", 100 * f, fnum(100 * f, 1))
     N.put(f"{tag}.epochs", c["train"]["steps"] * c["train"]["batch_size"] / t["n_train"], f"{c['train']['steps'] * c['train']['batch_size'] / t['n_train']:.0f}")
-    runs, best = load("runs"), load("best")
+    runs, best = load("runs"), load("best_es")
     job0 = best[best.sweep == sweep].job.iloc[0]
     o = load("oracles")
     o = o[(o.sweep == sweep) & (o.job == job0) & (o.set == "final") & (o.split == "test")]
@@ -388,24 +388,45 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
     N.put(f"{tag}.kernel_ce", o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], fnum(o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], 3))
     r = runs[runs.sweep == sweep]
     N.put(f"{sweep}.n_runs", len(r), integer(len(r))); N.put(f"{sweep}.n_diverged", int(r.diverged.sum())); N.put(f"{sweep}.n_jobs", r.job.nunique())
+    lr_max = r.lr.max()
+    N.put(f"{tag}.lr_max", lr_max, lr_tex(lr_max))
+    sel = {}
     for _, b in best[best.sweep == sweep].iterrows():
-        g = r[(r.job == b.job) & np.isclose(r.lr, b.lr)]
+        g = r[(r.job == b.job) & np.isclose(r.lr, b.lr)].set_index("seed").sort_index()
+        sel[b.job] = g
         k = f"{sweep}.{b.job}"
-        for name, col in (("seen", "kl_kernel/seen"), ("unseen", "kl_kernel/unseen"), ("train", "train/kl_kernel/all")):
-            N.put(f"{k}.{name}", g[col].mean(), fnum(g[col].mean())); N.put(f"{k}.{name}.sd", g[col].std(), fnum(g[col].std()))
-        d = g["kl_kernel/unseen"] - g["kl_kernel/seen"]
-        N.put(f"{k}.unseen_minus_seen", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
-        d = g["kl_kernel/unseen"] - g["train/kl_kernel/all"]
-        N.put(f"{k}.unseen_minus_train", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
+        N.put(f"{k}.es.lr", b.lr, lr_tex(b.lr)); N.put(f"{k}.es.step", int(g.es_step.median()), integer(g.es_step.median()))
+        for name, col in (("all", "es_kl"), ("seen", "es_kl_kernel/seen"), ("unseen", "es_kl_kernel/unseen"), ("train", "es_train/kl_kernel/all")):
+            N.put(f"{k}.es.{name}", g[col].mean(), fnum(g[col].mean())); N.put(f"{k}.es.{name}.sd", g[col].std(), fnum(g[col].std()))
+        d = g["es_kl_kernel/unseen"] - g["es_kl_kernel/seen"]
+        N.put(f"{k}.es.unseen_minus_seen", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
+        # end of training: the same learning rate, and the largest learning rate (strongest memorisation)
+        N.put(f"{k}.end.unseen", g["kl_kernel/unseen"].mean(), fnum(g["kl_kernel/unseen"].mean(), 3))
+        N.put(f"{k}.end.train", g["train/kl_kernel/all"].mean(), fnum(g["train/kl_kernel/all"].mean(), 3))
+        gm = r[(r.job == b.job) & np.isclose(r.lr, lr_max)]
+        N.put(f"{k}.endmax.unseen", gm["kl_kernel/unseen"].mean(), fnum(gm["kl_kernel/unseen"].mean(), 3))
+        N.put(f"{k}.endmax.train_loss", gm["train/ce/all"].mean(), fnum(gm["train/ce/all"].mean(), 3))
+        N.put(f"{k}.endmax.seen", gm["kl_kernel/seen"].mean(), fnum(gm["kl_kernel/seen"].mean(), 3))
+    from scipy import stats as st
+    for job, g in sel.items():  # paired two-sided test of the early-stopped excess KL against the 1-layer model of the same group
+        arch, _, group = job.partition("__")
+        base = sel.get(f"L1__{group}")
+        if arch != "L1" and base is not None:
+            d = (g.es_kl - base.es_kl).to_numpy()
+            t = st.ttest_1samp(d, 0.0)
+            N.put(f"{sweep}.{job}.es.diff_vs_L1", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
+            N.put(f"{sweep}.{job}.es.p_vs_L1", t.pvalue, pval(t.pvalue))
+            N.put(f"{sweep}.{job}.es.n_worse_than_L1", f"{int((d > 0).sum())}/{len(d)}")
     return r
 
 
-def table_regime_a(out: Path, sweeps=(("A_V16", "A16"), ("A_V32", "A32")), pes=PES):
-    """Regime A: excess KL to the true kernel (x 1e-3) on unseen contexts, mean +- std over seeds, per PE; one block per V."""
-    runs, best = load("runs"), load("best")
+def table_regime_a(out: Path, sweeps=("A_V16", "A_V32"), pes=PES):
+    """Regime A: excess KL to the true kernel (x 1e-3) on the final set, early-stopped (ES; step and learning rate
+    selected on the validation set) and at the end of training at the same learning rate; one block per V."""
+    runs, best = load("runs"), load("best_es")
     rows = []
-    for sweep, _ in sweeps:
-        if not have(sweep):
+    for sweep in sweeps:
+        if not have(sweep) or not (best.sweep == sweep).any():
             continue
         V = cfg(sweep)["task"]["V"]
         b = best[best.sweep == sweep]
@@ -419,14 +440,14 @@ def table_regime_a(out: Path, sweeps=(("A_V16", "A16"), ("A_V32", "A32")), pes=P
                     cells += ["--", "--"]
                     continue
                 g = runs[(runs.sweep == sweep) & (runs.job == bb.job.iloc[0]) & np.isclose(runs.lr, bb.lr.iloc[0])]
-                cells += [f"${1e3 * g['kl_kernel/seen'].mean():.1f}\\pm{1e3 * g['kl_kernel/seen'].std():.1f}$",
-                          f"${1e3 * g['kl_kernel/unseen'].mean():.1f}\\pm{1e3 * g['kl_kernel/unseen'].std():.1f}$"]
+                cells += [f"${1e3 * g.es_kl.mean():.0f}\\pm{1e3 * g.es_kl.std():.0f}$", f"${1e3 * g.excess_kl.mean():.0f}$"]
             rows.append(" & ".join(cells) + r" \\")
         rows.append(r"\addlinespace[3pt]")
+    names = {"rope": "RoPE", "learned": "Learned PE", "none": "NoPE"}
     head = [r"\begin{tabular}{ll" + "rr" * len(pes) + "}", r"\toprule",
-            " & & " + " & ".join(rf"\multicolumn{{2}}{{c}}{{{ {'rope': 'RoPE', 'learned': 'Learned PE', 'none': 'NoPE'}[pe] }}}" for pe in pes) + r" \\",
+            " & & " + " & ".join(rf"\multicolumn{{2}}{{c}}{{{names[pe]}}}" for pe in pes) + r" \\",
             "".join(rf"\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(pes))),
-            " & Model & " + " & ".join("seen & unseen" for _ in pes) + r" \\", r"\midrule"]
+            " & Model & " + " & ".join("ES & end" for _ in pes) + r" \\", r"\midrule"]
     (out / "tables" / "regime_a.tex").write_text("\n".join(head + rows[:-1] + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
 
 
@@ -444,30 +465,39 @@ def grok_numbers(N: Numbers, sweep="A_grok"):
     N.put("grok.n_ctx_seen", int(task.train_ctx.numel()), integer(task.train_ctx.numel()))
     N.put("grok.pct_ctx_seen", 100 * task.train_ctx.numel() / task_facts["V"] ** max(task_facts["lags"]), fnum(100 * task.train_ctx.numel() / task_facts["V"] ** max(task_facts["lags"]), 1))
     o = load("oracles")
-    oo = o[(o.sweep == sweep) & (o.set == "final") & (o.split == "test") & (o["mask"] == "unseen")]
+    oo = o[(o.sweep == sweep) & (o.set == "final") & (o.split == "test") & (o["mask"] == "unseen")].drop_duplicates("oracle")
     for name in ("struct_bayes", "lag1", "unigram"):
         N.put(f"grok.oracle.{name}", oo[oo.oracle == name].excess_kl.iloc[0], fnum(oo[oo.oracle == name].excess_kl.iloc[0], 3))
-    n_delayed, n_total, best_overall = 0, 0, None
-    for job_dir in sorted((RES / sweep).glob("*/")):
+    ent = float(oo[oo.oracle == "kernel"].ce.iloc[0])          # entropy rate of the chain (loss of the true kernel)
+    N.put("grok.entropy", ent, fnum(ent, 3))
+    lrs = sorted(c["lrs"])
+    n_delayed, n_total, n_memorised = 0, 0, 0
+    for job_dir in sorted(p.parent for p in (RES / sweep).glob("*/final.json")):
         cur = pd.read_parquet(job_dir / "curves.parquet")
         job = job_dir.name
         for lr, g in cur.groupby("lr"):
             te = g.pivot(index="step", columns="seed", values="test/kl_kernel/unseen")
             tr = g.pivot(index="step", columns="seed", values="train/kl_kernel/all")
-            k = f"grok.{job}.lr{lr:g}"
+            tl = g.pivot(index="step", columns="seed", values="train_loss")
+            k = f"grok.{job}.lr{lrs.index(lr) + 1}"
             N.put(f"{k}.unseen_final", te.iloc[-1].mean(), fnum(te.iloc[-1].mean(), 3)); N.put(f"{k}.train_final", tr.iloc[-1].mean(), fnum(tr.iloc[-1].mean(), 3))
             N.put(f"{k}.unseen_min", te.min().mean(), fnum(te.min().mean(), 3)); N.put(f"{k}.unseen_min_step", int(te.idxmin().median()), integer(te.idxmin().median()))
-            # delayed generalisation: the unseen-context KL drops to less than half of the value it had at the step where
-            # the training KL first went below the reference of the structured Bayes estimator on the test set
+            N.put(f"{k}.train_loss_final", tl.iloc[-1].mean(), fnum(tl.iloc[-1].mean(), 3))
+            # Delayed generalisation ("grokking"): after the model has started to memorise (its training loss is below
+            # the entropy rate of the chain, which no predictor can achieve on fresh data), does the unseen-context KL
+            # fall below 90% of the minimum it had reached before memorisation started?
             for seed in te.columns:
                 n_total += 1
-                fit = tr.index[(tr[seed] < te[seed].iloc[-1] * 0 + tr[seed].iloc[0] * 0.1).to_numpy()]
-                if len(fit) and te[seed].loc[fit[0]:].min() < 0.5 * te[seed].loc[fit[0]] and te[seed].iloc[-1] < 0.5 * te[seed].loc[fit[0]]:
-                    n_delayed += 1
-            if best_overall is None or te.min().mean() < best_overall[0]:
-                best_overall = (te.min().mean(), job, lr)
-    N.put("grok.n_runs", n_total); N.put("grok.n_delayed", n_delayed)
-    N.put("grok.best_unseen_min", best_overall[0], fnum(best_overall[0], 3))
+                onset = tl.index[(tl[seed] < ent - GROK_MARGIN).to_numpy()]
+                if len(onset):
+                    n_memorised += 1
+                    before, after = te[seed].loc[:onset[0]], te[seed].loc[onset[0]:]
+                    n_delayed += bool(after.min() < 0.9 * before.min())
+    N.put("grok.n_runs", n_total); N.put("grok.n_delayed", n_delayed); N.put("grok.n_memorised", n_memorised)
+    N.put("grok.margin", f"{GROK_MARGIN:g}")
+
+
+GROK_MARGIN = 0.05   # nats below the entropy rate at which a run counts as memorising
 
 
 # --------------------------------------------------------------------------- robustness sweeps (Regime B)
@@ -685,10 +715,11 @@ def build(out: Path):
     replication_numbers(N)
     if have("R0_fig1"):
         regime0_numbers(N, out)
+    es_ready = (SUM / "best_es.parquet").exists()
     for sweep, tag in (("A_V16", "A16"), ("A_V32", "A32")):
-        if have(sweep):
+        if have(sweep) and es_ready and (load("best_es").sweep == sweep).any():
             regime_a_numbers(N, sweep, tag)
-    if have("A_V16"):
+    if have("A_V16") and es_ready:
         table_regime_a(out)
     if have("A_grok"):
         grok_numbers(N)

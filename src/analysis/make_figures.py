@@ -367,7 +367,7 @@ def fig4():
 
 
 # --------------------------------------------------------------------------- Figure 5 (generalisation)
-KTRAIN_STYLE = {2: (OI["sky"], "o"), 3: (OI["green"], "s"), 4: (OI["orange"], "D"), 6: (OI["purple"], "^")}
+KTRAIN_STYLE = {2: (OI["sky"], "o"), 3: (OI["black"], "s"), 4: (OI["orange"], "D"), 6: (OI["purple"], "^")}
 
 
 def extrap_table(sweep):
@@ -422,30 +422,24 @@ def length_extrap_panel(ax, sweep, jobs, T_test):
     ax.set_xlabel("input position")
 
 
-def regime_a_panel(ax, sweep="A_V16", archs=("L1", "L2", "loopL1_K2"), pes=("rope", "learned", "none")):
-    """Regime A: excess KL to the true kernel on test prefixes with seen (open markers) and unseen (filled) contexts."""
-    from matplotlib.lines import Line2D
-    runs, best = table("runs"), table("best")
-    off = np.linspace(-0.27, 0.27, len(archs))
-    for gi, pe in enumerate(pes):
-        for ai, arch in enumerate(archs):
-            job = f"{arch}__{pe}"
-            lr = best[(best.sweep == sweep) & (best.job == job)].lr.iloc[0]
-            g = runs[(runs.sweep == sweep) & (runs.job == job) & np.isclose(runs.lr, lr)]
-            st = FAMILY[family_of(arch)]
-            for col, dx, mfc in (("kl_kernel/seen", -0.045, "white"), ("kl_kernel/unseen", 0.045, st["color"])):
-                ax.errorbar(gi + off[ai] + dx, g[col].mean(), yerr=g[col].std(), color=st["color"], marker=st["marker"], mfc=mfc,
-                            ms=3.2, mew=0.7, capsize=1.2, elinewidth=0.6, ls="none")
-    job0 = f"{archs[0]}__{pes[0]}"
-    for name, ls, label in (("lag1", "--", "lag-1 oracle"), ("struct_bayes", ":", "best from training set")):
-        y = oracle_value(sweep, job0, name, which="final", mask="unseen")
+def regime_a_panel(ax, sweep="A_V16", pe="rope"):
+    """Regime A: excess KL to the true kernel on unseen contexts (validation set) during training, all architectures at
+    the same (median) learning rate: every model first learns the rule and then memorises the fixed training set."""
+    import yaml
+    cfg = yaml.safe_load((ROOT / "configs" / f"{sweep}.yaml").read_text(encoding="utf-8"))
+    lr = sorted(cfg["lrs"])[len(cfg["lrs"]) // 2]
+    L4_STYLE = dict(FAMILY["unrolled"], ls="--")
+    for arch, st in (("L1", FAMILY["L1"]), ("L2", FAMILY["unrolled"]), ("loopL1_K2", FAMILY["loopL1"]), ("L4", L4_STYLE),
+                     ("loopL1_K4", K4_STYLE)):
+        x, Y = curve(sweep, f"{arch}__{pe}", "test/kl_kernel/unseen", lr=lr)
+        seed_band(ax, x[1:], Y[:, 1:], st, lw=1.0)
+    job0 = f"L1__{pe}"
+    for name, ls, label, va, f in (("lag1", "--", "lag-1 oracle", "bottom", 1.1), ("struct_bayes", ":", "best from training set", "bottom", 1.1)):
+        y = oracle_value(sweep, job0, name, which="curve", mask="unseen")
         ax.axhline(y, color=OI["grey"], ls=ls, lw=0.8, zorder=1)
-        ax.text(len(pes) - 0.52, y * 1.12, label, fontsize=5.5, color=OI["grey"], ha="right", va="bottom")
-    ax.set_yscale("log"); ax.set_xticks(range(len(pes))); ax.set_xticklabels([PE_SHORT[p] for p in pes])
-    ax.set_xlim(-0.5, len(pes) - 0.5); ax.grid(axis="x", visible=False)
-    h = [Line2D([], [], color="k", marker="o", mfc="white", ms=3.2, mew=0.7, ls="none", label="seen contexts"),
-         Line2D([], [], color="k", marker="o", mfc="k", ms=3.2, mew=0.7, ls="none", label="unseen contexts")]
-    ax.legend(handles=h, fontsize=5.5, loc="center left", handletextpad=0.2, borderaxespad=0.2)
+        ax.text(0.97, y * f, label, transform=ax.get_yaxis_transform(), fontsize=5.5, color=OI["grey"], ha="right", va=va)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlabel("training step")
 
 
 PE_SHORT = {"rope": "RoPE", "learned": "learned", "none": "NoPE"}
@@ -453,21 +447,23 @@ PE_SHORT = {"rope": "RoPE", "learned": "learned", "none": "NoPE"}
 
 def fig5():
     """Generalisation: unseen contexts (Regime A), more loop iterations, longer sequences."""
-    fig, axes = plt.subplots(1, 3, figsize=(W2, 2.3))
+    fig, axes = plt.subplots(1, 3, figsize=(W2, 2.5))
     regime_a_panel(axes[0])
     axes[0].set_title("(a) Regime A: unseen contexts", loc="left")
     axes[0].set_ylabel("excess KL to kernel")
     loop_extrap_panel(axes[1], "B_main", "L1", "rope")
     axes[1].set_title("(b) Loop extrapolation", loc="left")
     axes[1].set_ylabel("excess KL to Bayes")
-    axes[1].legend(ncol=1, handlelength=1.6, loc="upper center", fontsize=6)
     jobs = [("L1__rope", "L1", "1-layer", "-"), ("L2__rope", "unrolled", "Unrolled $L=2$", "-"),
             ("loopL1_K2__rope", "loopL1", "Looped L1 $K=2$", "-"), ("L4__rope", "unrolled", "Unrolled $L=4$", "--"),
             ("loopL1_K4__rope", "loopL1", "Looped L1 $K=4$", "--")]
     length_extrap_panel(axes[2], "B_main", jobs, max(extrap_table("B_main").T_test))
     axes[2].set_title("(c) Length extrapolation", loc="left")
     h, l = axes[2].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside lower center", ncol=4, columnspacing=1.0, handlelength=2.0, fontsize=6)
+    hk, lk = axes[1].get_legend_handles_labels()
+    keep = [i for i, lab in enumerate(lk) if lab not in l]          # the K_train curves of panel (b)
+    fig.legend(h + [hk[i] for i in keep], l + [lk[i] for i in keep], loc="outside lower center", ncol=4, columnspacing=1.0,
+               handlelength=2.0, fontsize=6)
     save(fig, "fig5_generalisation")
 
 

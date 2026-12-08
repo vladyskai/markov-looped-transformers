@@ -6,6 +6,9 @@ Outputs (results/summary/):
   best.parquet      one row per (sweep, job): the learning rate with the lowest mean excess KL on
                     the *curve* evaluation set (disjoint from the final set used for reporting)
   oracles.parquet   reference predictors (Bayes, kernel, unigram, ...) on the curve and final sets
+  configs_es.parquet, best_es.parquet   the same with early stopping, for sweeps trained on a fixed training set
+                    (Regime A): per run the stopping step is the minimum of the curve-set (validation) excess KL
+                    and the reported value is the final-set excess KL at that step (columns es_* of runs.parquet)
 
 Definitions
   excess KL   KL(reference || model) for the task's primary reference (exact Bayes in Regime B,
@@ -42,8 +45,20 @@ def collect(results: Path = ROOT / "results") -> pd.DataFrame:
         key = f"test/kl_{prim}/all"
         thr = 0.5 * r["oracle_kl"]["test"][f"{cref}/all"]
         arch = job["name"].split("__")[0]
+        fc_path = fj.parent / "final_curves.parquet"   # final-set metrics of every snapshot (src/analysis/early_stop.py)
+        fcurves = pd.read_parquet(fc_path) if fc_path.exists() else None
         for m in r["members"]:
             c = curves[(curves.lr == m["lr"]) & (curves.seed == m["seed"])]
+            es = {}
+            if fcurves is not None:
+                f = fcurves[(fcurves.lr == m["lr"]) & (fcurves.seed == m["seed"])].set_index("step")
+                val = c[c.step.isin(f.index)].set_index("step")[key]      # validation curve at the snapshot steps
+                s_star = int(val.idxmin())                                 # early stopping: selected on the curve set ...
+                es = {"es_step": s_star, "es_select_kl": float(val.loc[s_star]),
+                      "es_kl": float(f.loc[s_star, key])}                  # ... reported on the final set
+                es.update({"es_" + k.replace("test/", ""): float(v) for k, v in f.loc[s_star].items()
+                           if k.startswith("test/kl_") and k != key})
+                es.update({"es_" + k: float(v) for k, v in f.loc[s_star].items() if k.startswith("train/kl_")})
             above = c[c[key] >= thr]   # escape step: first evaluation after which the curve stays below the threshold
             later = c[c.step > above.step.max()] if len(above) else c
             rows.append({
@@ -61,6 +76,7 @@ def collect(results: Path = ROOT / "results") -> pd.DataFrame:
                 "member_wall_s": r["wall_time_s"] / r["ensemble_size"],
                 **{k.replace("test/", ""): v for k, v in m.items() if k.startswith("test/kl_") and k != key},
                 **{k: v for k, v in m.items() if k.startswith("train/")},
+                **es,
             })
     return pd.DataFrame(rows)
 
@@ -107,6 +123,20 @@ def summarise(runs: pd.DataFrame):
     return cfg, best
 
 
+def summarise_early_stopping(runs: pd.DataFrame):
+    """Per (sweep, job, lr): mean/std over seeds of the early-stopped final-set excess KL, and per (sweep, job) the
+    learning rate with the lowest mean *validation* KL at the stopping step. Empty if no sweep has snapshots."""
+    if "es_kl" not in runs or runs.es_kl.isna().all():
+        return pd.DataFrame(), pd.DataFrame()
+    r = runs[runs.es_kl.notna()]
+    cfg = r.groupby(["sweep", "job", "lr"], sort=False).agg(
+        arch=("arch", "first"), pos_enc=("pos_enc", "first"), n_params=("n_params", "first"),
+        es_kl_mean=("es_kl", "mean"), es_kl_std=("es_kl", "std"), es_select_kl=("es_select_kl", "mean"),
+        es_step=("es_step", "median"), end_kl_mean=("excess_kl", "mean"), n_seeds=("seed", "count")).reset_index()
+    best = cfg.loc[cfg.groupby(["sweep", "job"], sort=False).es_select_kl.idxmin()].reset_index(drop=True)
+    return cfg, best
+
+
 def paired_test(runs: pd.DataFrame, a: pd.Series, b: pd.Series, metric="excess_kl") -> dict:
     """Paired comparison of two (sweep, job, lr) configurations across their common seeds.
     One-sided alternative: configuration ``a`` has the lower metric. Returns t-test and exact
@@ -131,6 +161,10 @@ def main():
     cfg.to_parquet(out / "configs.parquet", index=False)
     best.to_parquet(out / "best.parquet", index=False)
     oracle_table().to_parquet(out / "oracles.parquet", index=False)
+    es_cfg, es_best = summarise_early_stopping(runs)
+    if len(es_best):
+        es_cfg.to_parquet(out / "configs_es.parquet", index=False)
+        es_best.to_parquet(out / "best_es.parquet", index=False)
     pd.set_option("display.width", 250); pd.set_option("display.max_rows", 500)
     print(best[["sweep", "job", "lr", "n_params", "kl_mean", "kl_std", "escape_frac", "escape_step", "n_diverged"]].to_string(index=False))
 

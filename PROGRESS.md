@@ -123,3 +123,18 @@ Queue `q11` (started 13:12, replacing `q6` so that new sweeps come before the re
 sweep) runs, in order: R0_fig1, A_V16, A_grok, R0_long, B_heads, mech_run B_heads, A_heads,
 lag_profile A_heads / A_V16, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe, B_T256_a02,
 A_V32, histogram_oracle, B_main (--force), extrapolate B_main, mech_run B_main, verify_m0.
+
+**Regime A debugged (14:30).** The first deterministic A_V16 run (fixed training set of 2048 sequences,
+12 000 steps = 375 passes) ended with *deeper models and larger learning rates worse than the unigram
+baseline* (e.g. 4 layers, RoPE, lr 1e-3: excess KL 6.0 on test vs 0.92 for unigram; training loss 0.31,
+far below the entropy rate 1.84). Root cause: memorisation of the fixed training set, not an
+optimisation failure - every model first learns the rule (minimum of the unseen-context KL between
+step 600 and 9400 depending on lr and depth) and then becomes over-confident. End-of-training
+numbers therefore measured memorisation speed. Fix (protocol, not task): early stopping with three
+disjoint sets - the stopping step and learning rate are selected on the curve (validation) set and the
+reported number is taken on the final (test) set at that step. Training code unchanged (same code
+hash): the configs of A_V16 / A_V32 / A_heads now save a parameter snapshot at every evaluation
+step and `src/analysis/early_stop.py` evaluates the snapshots on the final sets
+(`final_curves.parquet`); `aggregate.py` adds the `es_*` columns and `best_es.parquet`. A_V16 is being
+re-run with snapshots (queue `q12`, in parallel with `q11`). End-of-training numbers are kept and
+reported next to the early-stopped ones.
