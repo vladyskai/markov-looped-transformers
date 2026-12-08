@@ -1,0 +1,15 @@
+\begin{tabular}{llrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{RoPE} & \multicolumn{2}{c}{Learned PE} & \multicolumn{2}{c}{NoPE} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+ & Model & ES & end & ES & end & ES & end \\
+\midrule
+$V=16$ & 1-layer & $39\pm2$ & $42$ & $82\pm2$ & $112$ & $824\pm1$ & $833$ \\
+ & Unrolled, $L=2$ & $68\pm2$ & $187$ & $108\pm2$ & $345$ & $823\pm1$ & $991$ \\
+ & Unrolled, $L=4$ & $98\pm3$ & $789$ & $129\pm1$ & $6920$ & $826\pm1$ & $1592$ \\
+ & Looped L1, $K=2$ & $68\pm3$ & $102$ & $115\pm2$ & $269$ & $823\pm1$ & $897$ \\
+ & Looped L1, $K=4$ & $85\pm15$ & $724$ & $126\pm3$ & $862$ & $819\pm1$ & $935$ \\
+ & Looped L2, $K=2$ & $62\pm4$ & $95$ & $119\pm2$ & $259$ & $823\pm1$ & $899$ \\
+ & Looped L3, $K=2$ & $54\pm3$ & $99$ & $109\pm1$ & $245$ & $825\pm1$ & $889$ \\
+\bottomrule
+\end{tabular}

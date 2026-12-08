@@ -434,10 +434,12 @@ def regime_a_panel(ax, sweep="A_V16", pe="rope"):
         x, Y = curve(sweep, f"{arch}__{pe}", "test/kl_kernel/unseen", lr=lr)
         seed_band(ax, x[1:], Y[:, 1:], st, lw=1.0)
     job0 = f"L1__{pe}"
-    for name, ls, label, va, f in (("lag1", "--", "lag-1 oracle", "bottom", 1.1), ("struct_bayes", ":", "best from training set", "bottom", 1.1)):
+    # the lag-1 label sits on the left, where every curve is still at or below the line (late in training the
+    # memorising models cross it on the right)
+    for name, ls, label, xt, ha in (("lag1", "--", "lag-1 oracle", 0.04, "left"), ("struct_bayes", ":", "best from training set", 0.97, "right")):
         y = oracle_value(sweep, job0, name, which="curve", mask="unseen")
         ax.axhline(y, color=OI["grey"], ls=ls, lw=0.8, zorder=1)
-        ax.text(0.97, y * f, label, transform=ax.get_yaxis_transform(), fontsize=5.5, color=OI["grey"], ha="right", va=va)
+        ax.text(xt, y * 1.12, label, transform=ax.get_yaxis_transform(), fontsize=5.5, color=OI["grey"], ha=ha, va="bottom")
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlabel("training step")
 

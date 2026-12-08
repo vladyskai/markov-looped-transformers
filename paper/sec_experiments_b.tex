@@ -42,7 +42,8 @@ the main sweep \res{B_main.n_diverged} diverged.
   hundred steps. Without positional encodings (c) two passes improve only slowly. \textbf{(d)} The same RoPE runs as
   cross-entropy, between the Bayes-optimal loss and the two unigram losses. \textbf{(e)} Binary chain of
   \citet{makkuva2025attention} (\Cref{sec:regime0}; no normalisation, tied embeddings, $p+q>1$): every run of the
-  $1$-layer and the $K=2$ looped model at learning rate \res{R0.lr1}. \textbf{(f)} The same setting: fraction of runs
+  $1$-layer and the $K=2$ looped model at learning rate \res{R0.lr1}, trained for \res{R0.steps_long} steps.
+  \textbf{(f)} The same setting: fraction of runs
   (all seeds and both learning rates) still at the unigram solution, with 95\% Wilson intervals.}
   \label{fig:dynamics}
 \end{figure}

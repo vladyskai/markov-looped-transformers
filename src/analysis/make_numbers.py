@@ -350,6 +350,11 @@ def regime0_numbers(N: Numbers, out: Path):
         if g.escaped.any():
             es = g.escape_step[g.escaped]
             N.put(f"{k}.esc_step_median", int(es.median()), integer(es.median())); N.put(f"{k}.esc_step_max", int(es.max()), integer(es.max()))
+    N.put("R0_long.esc_all", f"{int(r.escaped.sum())}/{len(r)}")
+    for fl in ("gpt2", "simple"):       # latest escape over every model of one block flavour
+        g = r[r.job.str.contains(f"__{fl}__")]
+        N.put(f"R0_long.{fl}.esc_all", f"{int(g.escaped.sum())}/{len(g)}")
+        N.put(f"R0_long.{fl}.esc_step_max", int(g.escape_step[g.escaped].max()), integer(g.escape_step[g.escaped].max()))
     for job, g in r.groupby("job"):
         N.put(f"R0_long.{job}.esc_all", f"{int(g.escaped.sum())}/{len(g)}")
         late = g[g.escaped & (g.escape_step > short)]
@@ -447,10 +452,71 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
         if len(g):
             N.put(f"{tag}.{name}.es_esc", f"{int((g.es_kl < thr).sum())}/{len(g)}")
             N.put(f"{tag}.{name}.es_min", g.es_kl.min(), fnum(g.es_kl.min(), 3)); N.put(f"{tag}.{name}.es_max", g.es_kl.max(), fnum(g.es_kl.max(), 3))
+    # dynamics at the learning rate of the trajectory panel: when the validation KL first passes the threshold, and the
+    # range of the stopping steps (models with positional information)
+    first = []
+    for job in r[r.pos_enc != "none"].job.unique():
+        cur = pd.read_parquet(RES / sweep / job / "curves.parquet")
+        cur = cur[np.isclose(cur.lr, lr_mid)]
+        for _, g in cur.groupby("seed"):
+            below = g[g["test/kl_kernel/all"] < thr].step
+            first.append(int(below.min()) if len(below) else np.inf)
+    N.put(f"{tag}.pe.lr_mid.step_below_max", max(first), integer(max(first)))
+    gm = r[(r.pos_enc != "none") & np.isclose(r.lr, lr_mid)]
+    N.put(f"{tag}.pe.lr_mid.es_step_min", int(gm.es_step.min()), integer(gm.es_step.min()))
+    N.put(f"{tag}.pe.lr_mid.es_step_max", int(gm.es_step.max()), integer(gm.es_step.max()))
     # memorisation: runs whose training loss ends below the entropy rate of the chain
     ent = float(o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0])
     N.put(f"{tag}.n_below_entropy", f"{int((r['train/ce/all'] < ent).sum())}/{len(r)}")
     return r
+
+
+LAG_READ = 0.5      # a head "reads" a parent when it puts more than this share of its attention on the parent's offset
+
+
+def lag_numbers(N: Numbers, sweep: str):
+    """Regime A mechanism at the early-stopped step (results/mech/lag_<sweep>*.parquet): attention on the offsets of
+    the two parents per block application, the excess KL after removing one head, and which parent each head reads."""
+    p = RES / "mech" / f"lag_{sweep}.parquet"
+    if not p.exists():
+        return
+    df, ab = pd.read_parquet(p), pd.read_parquet(RES / "mech" / f"lag_{sweep}_ablation.parquet")
+    lags = cfg(sweep)["task"]["lags"]
+    near, far = min(lags) - 1, max(lags) - 1          # input position i predicts x_{i+1}: a parent at lag l sits l - 1 back
+    N.put(f"{sweep}.lag.near_offset", near); N.put(f"{sweep}.lag.far_offset", far)
+    if "lag.read" not in N.tex:
+        from .lag_profile import N_ATTN
+        N.put("lag.read", f"{LAG_READ:g}"); N.put("lag.n_attn", N_ATTN)
+    names = [("far", far)] + ([("near", near)] if near > 0 else [])   # offset 0 is the current token: no lookup needed
+    for job, g in df.groupby("job"):
+        k = f"{sweep}.{job}.lag"
+        w = g[g.offset.isin([near, far])].pivot_table(index=["seed", "site", "head"], columns="offset", values="attention")
+        n_seeds = w.index.get_level_values("seed").nunique()
+        for name, off in names:
+            by_site = w[off].groupby(["seed", "site"])
+            for site, v in by_site.max().groupby("site").mean().items():       # the head of the site that attends most
+                N.put(f"{k}.site{site + 1}.{name}", v, fnum(v, 2))
+            for site, v in by_site.min().groupby("site").mean().items():       # ... and the one that attends least
+                N.put(f"{k}.site{site + 1}.{name}.minhead", v, fnum(v, 2))
+            N.put(f"{k}.{name}.n_read", f"{int((w[off].groupby('seed').max() > LAG_READ).sum())}/{n_seeds}")
+        if len(names) == 2:
+            reads = w[w.max(axis=1) > LAG_READ].idxmax(axis=1).rename("parent").reset_index()   # (seed, site, head) -> offset read
+            both = reads.groupby("seed").parent.nunique().reindex(sorted(g.seed.unique()), fill_value=0) == 2
+            N.put(f"{k}.n_both", f"{int(both.sum())}/{n_seeds}")
+            # one head, several block applications: does the same head read a different parent at different applications?
+            sw = reads.groupby(["seed", "head"]).parent.nunique().groupby("seed").max().reindex(sorted(g.seed.unique()), fill_value=0) == 2
+            N.put(f"{k}.n_switch", f"{int(sw.sum())}/{n_seeds}")
+            # per seed: which parent is read first (smallest site at which a head reads it)
+            first = reads.groupby(["seed", "parent"]).site.min().unstack("parent")
+            if far in first and near in first:
+                ok = first.dropna()
+                N.put(f"{k}.n_far_first", f"{int((ok[far] < ok[near]).sum())}/{len(ok)}")
+                N.put(f"{k}.n_same_site", f"{int((ok[far] == ok[near]).sum())}/{len(ok)}")
+        a = ab[ab.job == job]
+        N.put(f"{k}.baseline_kl", a.groupby("seed").baseline_kl.first().mean(), fnum(a.groupby("seed").baseline_kl.first().mean(), 3))
+        for site, gg in a.groupby("site"):
+            hi, lo = gg.groupby("seed").kl_zero.max().mean(), gg.groupby("seed").kl_zero.min().mean()
+            N.put(f"{k}.site{site + 1}.kl_zero", hi, fnum(hi, 3)); N.put(f"{k}.site{site + 1}.kl_zero.minhead", lo, fnum(lo, 3))
 
 
 def table_regime_a(out: Path, sweeps=("A_V16", "A_V32"), pes=PES):
@@ -614,6 +680,13 @@ def replication_numbers(N: Numbers):
     N.put("repl.pe.max_abs_diff", dpe.max(), sci(dpe.max()))
     jm = m.groupby(["job", "lr"]).agg(a=("test/kl_bayes/all", "mean"), b=("excess_kl", "mean"))
     N.put("repl.max_abs_diff_config_mean", (jm.a - jm.b).abs().max(), sci((jm.a - jm.b).abs().max()))
+    # exact reproducibility of the final training code: a sweep that was trained twice (src/analysis/rerun_check.py)
+    for p in sorted((RES / "replication").glob("*_rerun.json")):
+        r = json.loads(p.read_text())
+        k = f"repl.{r['sweep']}"
+        N.put(f"{k}.n_jobs", r["n_jobs"]); N.put(f"{k}.n_runs", r["n_runs"], integer(r["n_runs"]))
+        N.put(f"{k}.n_metrics", r["n_metrics"], integer(r["n_metrics"]))
+        N.put(f"{k}.max_abs_diff", r["max_abs_diff"], "0" if r["max_abs_diff"] == 0 else sci(r["max_abs_diff"]))
 
 
 # --------------------------------------------------------------------------- tables
@@ -726,6 +799,32 @@ def check_claims(N: Numbers):
         "no run diverged": R["B_main.n_diverged"] == 0,
         "NoPE gaps at K=3,4 favour the unrolled model": min(R[f"B_main.loop{v}_K{k}__none.gap"] for v in ("L1", "L2", "L3") for k in (3, 4)) > 0,
     }
+    same = lambda frac: len(set(frac.split("/"))) == 1      # "n/n"
+    if "A16.V" in R:
+        claims.update({
+            "Regime A: the 1-layer model is better in every matched-lr comparison": R["A16.pe.matched_lr.n_worse_than_L1"] == R["A16.pe.matched_lr.n"],
+            "Regime A: no NoPE run passes the lag-1 threshold": R["A16.none.es_esc"].startswith("0/"),
+            "Regime A: every run with positions passes the lag-1 threshold": same(R["A16.pe.es_esc"]),
+            "Regime A: 1-layer heads read the far parent": R["A_V16.L1__rope.lag.site1.far.minhead"] > LAG_READ,
+            "Regime A: looped K=2 on par with 2 layers when early-stopped":
+                abs(R["A_V16.loopL1_K2__rope.es.all"] - R["A_V16.L2__rope.es.all"]) < R["A_V16.L2__rope.es.all.sd"],
+            "Regime A: looped K=2 memorises more slowly than 2 layers": R["A_V16.L1__rope.end.unseen"] < R["A_V16.loopL1_K2__rope.end.unseen"] < R["A_V16.L2__rope.end.unseen"],
+            "Regime A: the 4-layer model ends worse than the unigram predictor": R["A_V16.L4__rope.endmax.unseen"] > R["A16.oracle.unigram.unseen"],
+            "Regime A: the lookup happens at the first application of the looped block":
+                R["A_V16.loopL1_K2__rope.lag.site1.kl_zero.minhead"] > R["A_V16.loopL1_K2__rope.lag.site2.kl_zero"],
+        })
+    if "R0_long.esc_all" in R:
+        med = lambda a, i: R[f"R0_long.{a}__simple__tied.lr{i}.esc_step_median"]
+        claims.update({
+            "Regime 0, long budget: every run leaves the unigram solution": same(R["R0_long.esc_all"]),
+            "Regime 0, long budget: 2-layer and looped models leave sooner than the 1-layer model":
+                all(med(a, i) < med("L1", i) for a in ("L2", "loopL1_K2", "loopL1_K4") for i in (1, 2)),
+        })
+    if "grok.n_runs" in R:
+        claims.update({
+            "grokking check: no run generalises late": R["grok.n_delayed"] == 0,
+            "grokking check: every run memorises": R["grok.n_memorised"] == R["grok.n_runs"],
+        })
     bad = [k for k, ok in claims.items() if not ok]
     assert not bad, f"claims in the paper text are no longer supported by the data: {bad}"
     return claims
@@ -743,7 +842,6 @@ def build(out: Path):
     e = extrap_numbers(N)
     mech_numbers(N)
     derived_numbers(N)
-    N.claims = check_claims(N)
     table_main(tab, out)
     table_loop_extrap(e, out)
     robust_numbers(N, out)
@@ -751,14 +849,16 @@ def build(out: Path):
     if have("R0_fig1"):
         regime0_numbers(N, out)
     es_ready = (SUM / "best_es.parquet").exists()
-    for sweep, tag in (("A_V16", "A16"), ("A_V32", "A32")):
+    for sweep, tag in (("A_V16", "A16"), ("A_V32", "A32"), ("A_heads", "Ah")):
         if have(sweep) and es_ready and (load("best_es").sweep == sweep).any():
             regime_a_numbers(N, sweep, tag)
+            lag_numbers(N, sweep)
     if have("A_V16") and es_ready:
         table_regime_a(out)
     if have("A_grok"):
         grok_numbers(N)
     compute_numbers(N, out)
+    N.claims = check_claims(N)
     N.write(out)
     return N
 

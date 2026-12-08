@@ -49,6 +49,22 @@ that re-injecting the embedding at every iteration strengthens the direct embedd
 weights that path favours repeating the current token while a chain with $p+q>1$ favours switching, which is how the
 unigram point arises in the analysis of \citet{makkuva2025attention}.
 
+\paragraph{A plateau, not a trap.} The short budget does not show whether the stuck runs would stay stuck. We
+therefore trained the weight-tied models for \res{R0.steps_long} steps (\Cref{fig:dynamics}f). Every run of every
+model then leaves the unigram solution (\res{R0_long.L1__simple__tied.esc_all} for the $1$-layer model without
+normalisation). At learning rate \res{R0.lr1} the $1$-layer model leaves it at a median of
+\res{R0_long.L1__simple__tied.lr1.esc_step_median} steps and at the latest after
+\res{R0_long.L1__simple__tied.lr1.esc_step_max}; the $2$-layer model at a median of
+\res{R0_long.L2__simple__tied.lr1.esc_step_median} steps, the looped block with $K=2$ at
+\res{R0_long.loopL1_K2__simple__tied.lr1.esc_step_median} and with $K=4$ at
+\res{R0_long.loopL1_K4__simple__tied.lr1.esc_step_median}. With pre-LN blocks no model takes more than
+\res{R0_long.gpt2.esc_step_max} steps. (The warm-up is a fixed fraction of the budget, so step counts of the two
+budgets are not directly comparable.) In our runs the single-layer unigram solution of the binary chain is thus a
+plateau of the optimisation that every model leaves, and a second pass, with or without its own parameters,
+shortens it. This does not contradict \citet{makkuva2025attention}: their local minimum is a statement about the
+population loss of a simplified one-layer model, and finite-batch AdamW on the full architecture need not stay at
+it.
+
 % ============================================================================ Regime A
 \subsection{A fixed higher-order chain: one layer suffices, and compute accelerates memorisation}
 \label{sec:regimea}
@@ -73,8 +89,10 @@ that finds the two parents has only $V^2=\res{A16.n_rules}$ conditional distribu
 \end{table}
 
 \paragraph{Every model learns the rule first and memorises afterwards.} \Cref{fig:gen}a shows the excess KL on
-unseen contexts during training. All models with positional information fall well below the lag-$1$ predictor
-within the first thousand steps and then rise again: with about \res{A16.epochs} passes over the same sequences,
+unseen contexts during training. At the learning rate of the figure every run with positional information is
+below half the excess KL of the lag-$1$ predictor by step \res{A16.pe.lr_mid.step_below_max}, reaches its minimum
+between steps \res{A16.pe.lr_mid.es_step_min} and \res{A16.pe.lr_mid.es_step_max}, and then rises again: with
+about \res{A16.epochs} passes over the same sequences,
 the training loss ends below the entropy rate of the chain in \res{A16.n_below_entropy} runs, which is only
 possible by fitting the sampled continuations. The rise is steeper for deeper models and larger learning rates; at
 learning rate \res{A16.lr_max} the $4$-layer RoPE model ends at an excess KL of
@@ -92,9 +110,21 @@ scheme and learning rate, the $1$-layer model has the lower mean excess KL in
 The models generalise the rule and not a table of contexts: at the stopping step the excess KL on unseen contexts
 differs from that on seen contexts by \res{A_V16.L1__rope.es.unseen_minus_seen} for the $1$-layer model and
 \res{A_V16.loopL1_K2__rope.es.unseen_minus_seen} for the looped one. This is the expected outcome once the
-structure of the task is taken into account. The two parents sit at fixed offsets and are read \emph{in parallel};
-no head has to use the output of another head, so there is nothing for a second layer or a second iteration to
-compose. The single-layer limitation of Regime B is a limitation of composition, not of Markov order.
+structure of the task is taken into account, and the attention patterns at the stopping step confirm it. The
+nearer parent is the current token, which is already in the residual stream; only the farther parent has to be
+fetched, by a single attention lookup at a fixed offset. In the $1$-layer RoPE model the more focused head puts
+\res{A_V16.L1__rope.lag.site1.far} of its attention on that offset and the other head
+\res{A_V16.L1__rope.lag.site1.far.minhead}, and removing one head raises the excess KL on unseen contexts from
+\res{A_V16.L1__rope.lag.baseline_kl} to between \res{A_V16.L1__rope.lag.site1.kl_zero.minhead} and
+\res{A_V16.L1__rope.lag.site1.kl_zero} (lag-$1$ predictor: \res{A16.oracle.lag1.unseen}). Deeper and looped models
+do the same lookup at the first block application (looped $K=2$: \res{A_V16.loopL1_K2__rope.lag.site1.far} of the
+attention of the more focused head; removing a head there gives at least
+\res{A_V16.loopL1_K2__rope.lag.site1.kl_zero.minhead}, removing one at the second iteration at most
+\res{A_V16.loopL1_K2__rope.lag.site2.kl_zero}). One lookup needs no composition, so there is nothing for a second
+layer or a second iteration to add. The single-layer limitation of Regime B is a limitation of composition, not of
+Markov order. The learning rate selected on the validation set is the smallest of the grid for
+\res{A16.n_lr_min_selected} of the \res{A16.n_jobs} configurations, so the absolute values could improve with
+smaller steps; the order of the models is the same at each of the \res{A16.n_lrs} learning rates.
 
 \paragraph{Without positional information every model stays at the lag-$1$ solution.} A parent at a fixed lag can
 only be found by position. Without positional encodings the early-stopped excess KL of all models and seeds lies

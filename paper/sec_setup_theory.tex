@@ -32,6 +32,16 @@ $x_t\sim K(x_{t-\ell_1},x_{t-\ell_2},\cdot)$ with two parent lags $\ell_1<\ell_2
 and $V^m$ possible contexts, far more than a finite training set can cover. This regime probes generalisation to
 contexts never seen in training.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig1_architectures.pdf}
+  \caption{The task and the models. \textbf{(a)} In an in-context Markov chain the optimal prediction after the
+  current token counts what followed its earlier occurrences, a two-hop lookup. \textbf{(b)} A $1$-layer model.
+  \textbf{(c)} An unrolled model: $K$ blocks with separate parameters. \textbf{(d)} A looped model: one block applied
+  $K$ times, in the three variants L1--L3 defined in the text; it has the compute of (c) and the parameters of (b).}
+  \label{fig:arch}
+\end{figure}
+
 \paragraph{Models.} All models are causal pre-LayerNorm transformers \citep{vaswani2017attention,radford2019language}
 with width $d$, $H$ heads and a $4d$ GELU MLP per block (\Cref{fig:arch}). An \emph{unrolled} model stacks $L$ blocks
 with separate parameters. A \emph{looped} model applies one block $B_\theta$ for $K$ iterations

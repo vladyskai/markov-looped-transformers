@@ -60,6 +60,17 @@ steps of its seeds. The reported ``early-stopped'' numbers are computed on the f
 stored at the stopping step; the test set is never used for a selection. We report end-of-training numbers next to
 them.
 
+\emph{Head-budget diagnostic.} In the chain above the nearer parent is the current token, so only one parent has
+to be fetched by attention. The diagnostic of \Cref{sec:regimea} uses a second chain with parents at lags
+$\res{Ah.lag1}$ and $\res{Ah.lag2}$ ($V=\res{Ah.V}$, a new kernel, \res{Ah.n_train} training sequences containing
+\res{Ah.pct_ctx_seen}\% of the contexts), for which both parents lie in the past, and models with $H\in\{1,2\}$
+heads; everything else, including early stopping, is unchanged. Its reference predictors score
+\res{Ah.oracle.struct_bayes.unseen} (structured estimator), \res{Ah.oracle.lag1.unseen} (nearer parent only) and
+\res{Ah.oracle.unigram.unseen} (unigram) on unseen contexts. Attention is summarised by relative offset: for every
+head and block application we average, over positions and \res{lag.n_attn} held-out sequences, the attention
+weight that position $i$ puts on position $i-\delta$; the parent at lag $\ell$ of the next token sits at
+$\delta=\ell-1$. We say that a head \emph{reads} a parent when this weight exceeds \res{lag.read}.
+
 \paragraph{Verification of generators and reference predictors.} Before any model was trained, the samplers and the
 analytical predictors were checked against each other: \res{m0.n_checks} comparisons of empirical frequencies and
 Monte-Carlo losses on at least \res{m0.n_seq} sequences with stationary laws, transition kernels, entropy rates and the
@@ -76,7 +87,11 @@ run as a replication: over its \res{repl.n_runs} runs the excess KL differs from
 \res{repl.median_abs_diff} nats and at most \res{repl.max_abs_diff} nats (\res{repl.pe.max_abs_diff} for models with
 positional encodings; the largest differences occur in NoPE runs that are still improving when training stops), the
 means over seeds of every (architecture, learning rate) configuration differ by at most
-\res{repl.max_abs_diff_config_mean}, and \res{repl.n_escape_flips} runs change their escaped status.
+\res{repl.max_abs_diff_config_mean}, and \res{repl.n_escape_flips} runs change their escaped status. Exact
+reproducibility of the final code was checked on Regime A: \res{repl.A_V16.n_jobs} configurations
+(\res{repl.A_V16.n_runs} runs) were trained a second time, while another training process shared the GPU, and all
+\res{repl.A_V16.n_metrics} final metrics are identical to the first run (largest absolute difference
+\res{repl.A_V16.max_abs_diff}).
 
 \begin{figure}[h]
   \centering

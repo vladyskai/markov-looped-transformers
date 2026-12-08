@@ -67,8 +67,13 @@ def run_job(job_dir: Path, device="cuda"):
 
 def main():
     set_determinism()
-    sweep = sys.argv[1]
+    sweep, force = sys.argv[1], "--force" in sys.argv[2:]
     for jd in sorted(p.parent for p in (ROOT / "results" / sweep).glob("*/final.json")):
+        out = jd / "final_curves.parquet"
+        # an evaluation newer than the training run it belongs to is up to date
+        if not force and out.exists() and out.stat().st_mtime > (jd / "final.json").stat().st_mtime:
+            print(f"{jd.name}: up to date, skipped", flush=True)
+            continue
         run_job(jd)
 
 
