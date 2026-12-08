@@ -1,0 +1,23 @@
+# Head-budget diagnostic on B_main (RoPE): H in {1, 4} (H = 2 is in B_main).
+name: B_heads
+task: {type: icl_markov, V: 3, T: 128, alpha: 1.0}
+model: {d_model: 64, n_heads: 2, mlp_ratio: 4}
+train: {steps: 10000, batch_size: 32, eval_every: 100, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
+  n_eval_curve: 512, n_eval_final: 4096}
+lrs: [0.0001, 0.0003, 0.001]
+seeds: [0, 1, 2, 3, 4]
+axes:
+  arch:
+  - name: L1
+    model: {n_layers: 1}
+  - name: L2
+    model: {n_layers: 2}
+  - name: loopL1_K2
+    model: {n_loops: 2, loop_variant: L1}
+  - name: loopL1_K4
+    model: {n_loops: 4, loop_variant: L1}
+  heads:
+  - name: H1
+    model: {n_heads: 1}
+  - name: H4
+    model: {n_heads: 4}

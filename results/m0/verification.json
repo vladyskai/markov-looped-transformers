@@ -1,0 +1,641 @@
+{
+ "checks": [
+  {
+   "name": "binary p=0.5 q=0.8: stationary distribution",
+   "abs_discrepancy": 5.892307692306753e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "binary p=0.5 q=0.8: transition kernel",
+   "abs_discrepancy": 0.00014535486105435313,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 1.802762602119123,
+   "chain_length": 64,
+   "min_state_visits": 24611492.0
+  },
+  {
+   "name": "binary p=0.5 q=0.8: entropy rate H(P) vs MC",
+   "abs_discrepancy": 6.576637876543057e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "binary p=0.5 q=0.8: unigram loss H(pi) vs MC",
+   "abs_discrepancy": 2.769406000013852e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "binary p=0.2 q=0.3: stationary distribution",
+   "abs_discrepancy": 6.77076923077391e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "binary p=0.2 q=0.3: transition kernel",
+   "abs_discrepancy": 6.619144403979815e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 1.0254835772368802,
+   "chain_length": 64,
+   "min_state_visits": 25596245.0
+  },
+  {
+   "name": "binary p=0.2 q=0.3: entropy rate H(P) vs MC",
+   "abs_discrepancy": 6.597133990771109e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "binary p=0.2 q=0.3: unigram loss H(pi) vs MC",
+   "abs_discrepancy": 2.7453106781316627e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(1.0) kernel V=3: stationary distribution",
+   "abs_discrepancy": 3.51641021106297e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(1.0) kernel V=3: transition kernel",
+   "abs_discrepancy": 0.0001430014220521747,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 2.367341546058489,
+   "chain_length": 64,
+   "min_state_visits": 9623009.0
+  },
+  {
+   "name": "fixed Dirichlet(1.0) kernel V=3: entropy rate H(P) vs MC",
+   "abs_discrepancy": 2.2050032859821656e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(1.0) kernel V=3: unigram loss H(pi) vs MC",
+   "abs_discrepancy": 1.4407532938909284e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(0.2) kernel V=3: stationary distribution",
+   "abs_discrepancy": 1.0562897108101765e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(0.2) kernel V=3: transition kernel",
+   "abs_discrepancy": 0.00024769155223713923,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 1.6949196826971191,
+   "chain_length": 7864,
+   "min_state_visits": 6253202.0
+  },
+  {
+   "name": "fixed Dirichlet(0.2) kernel V=3: entropy rate H(P) vs MC",
+   "abs_discrepancy": 4.56644998234404e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "fixed Dirichlet(0.2) kernel V=3: unigram loss H(pi) vs MC",
+   "abs_discrepancy": 7.4444150338932175e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): E[P_ab] = 1/V",
+   "abs_discrepancy": 0.0004019643104566373,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 0.00014852309653497903,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): next-token freq vs kernel (per current token)",
+   "abs_discrepancy": 0.0001785862457943406,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): E[H(P_a)] = psi(V a+1)-psi(a+1) vs MC kernel entropy",
+   "abs_discrepancy": 0.00017857476815286155,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): CE(Bayes)-CE(kernel) = E KL(kernel||Bayes)",
+   "abs_discrepancy": 3.21978428198047e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): CE(plugin)-CE(Bayes) = E KL(Bayes||plugin)",
+   "abs_discrepancy": 0.00020296102271458172,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): CE(ic_unigram)-CE(Bayes) = E KL(Bayes||ic_unigram)",
+   "abs_discrepancy": 1.164741309930828e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=1.0): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
+   "abs_discrepancy": 2.8161493911382784e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): E[P_ab] = 1/V",
+   "abs_discrepancy": 0.0005394289750589865,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 0.00027270932226436395,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): next-token freq vs kernel (per current token)",
+   "abs_discrepancy": 5.2634267236163446e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): E[H(P_a)] = psi(V a+1)-psi(a+1) vs MC kernel entropy",
+   "abs_discrepancy": 4.018535052829897e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): CE(Bayes)-CE(kernel) = E KL(kernel||Bayes)",
+   "abs_discrepancy": 2.7044572506448872e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): CE(plugin)-CE(Bayes) = E KL(Bayes||plugin)",
+   "abs_discrepancy": 1.1782227102893894e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): CE(ic_unigram)-CE(Bayes) = E KL(Bayes||ic_unigram)",
+   "abs_discrepancy": 3.655320847456567e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=128,alpha=0.2): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
+   "abs_discrepancy": 2.8440337211721456e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): E[P_ab] = 1/V",
+   "abs_discrepancy": 0.0004820627897573204,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 0.00010686106063167305,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): next-token freq vs kernel (per current token)",
+   "abs_discrepancy": 6.014456045313346e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): E[H(P_a)] = psi(V a+1)-psi(a+1) vs MC kernel entropy",
+   "abs_discrepancy": 4.03885435972251e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): CE(Bayes)-CE(kernel) = E KL(kernel||Bayes)",
+   "abs_discrepancy": 8.291786415155766e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): CE(plugin)-CE(Bayes) = E KL(Bayes||plugin)",
+   "abs_discrepancy": 1.4385561433891136e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): CE(ic_unigram)-CE(Bayes) = E KL(Bayes||ic_unigram)",
+   "abs_discrepancy": 1.3800134657515617e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=1.0): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
+   "abs_discrepancy": 7.940969112080198e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): E[P_ab] = 1/V",
+   "abs_discrepancy": 0.0008070978790326588,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): Var[P_ab] Dirichlet formula",
+   "abs_discrepancy": 0.00019718669584589676,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): next-token freq vs kernel (per current token)",
+   "abs_discrepancy": 5.7338590453264385e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): E[H(P_a)] = psi(V a+1)-psi(a+1) vs MC kernel entropy",
+   "abs_discrepancy": 0.00012304118481787363,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): CE(Bayes)-CE(kernel) = E KL(kernel||Bayes)",
+   "abs_discrepancy": 6.576910843304751e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): CE(plugin)-CE(Bayes) = E KL(Bayes||plugin)",
+   "abs_discrepancy": 4.4566314726088296e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): CE(ic_unigram)-CE(Bayes) = E KL(Bayes||ic_unigram)",
+   "abs_discrepancy": 3.9708601803689625e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,T=256,alpha=0.2): CE(unigram)-CE(Bayes) = E KL(Bayes||unigram)",
+   "abs_discrepancy": 6.562112773023099e-05,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,alpha=1.0) early positions: x_0 uniform",
+   "abs_discrepancy": 3.47033333333302e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 4.714045207910317e-05
+  },
+  {
+   "name": "B(V=3,alpha=1.0) early positions: kernel CE at position 0 vs psi formula",
+   "abs_discrepancy": 3.441263256798166e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 6.0087008982138346e-05
+  },
+  {
+   "name": "B(V=3,alpha=1.0) early positions: Bayes CE at position 0 = log V",
+   "abs_discrepancy": 2.220446049250313e-16,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,alpha=1.0) early positions: Bayes CE at position 1 closed form",
+   "abs_discrepancy": 1.251401116508788e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 2.020022165608361e-05
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: x_0 uniform",
+   "abs_discrepancy": 2.5986666666699687e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 4.714045207910317e-05
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: kernel CE at position 0 vs psi formula",
+   "abs_discrepancy": 3.075523925821777e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 6.3953490338682e-05
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: Bayes CE at position 0 = log V",
+   "abs_discrepancy": 2.220446049250313e-16,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "B(V=3,alpha=0.2) early positions: Bayes CE at position 1 closed form",
+   "abs_discrepancy": 4.5109208710591986e-05,
+   "tolerance": 0.001,
+   "pass": true,
+   "std_error": 4.7954574364344885e-05
+  },
+  {
+   "name": "A(V=16,lags=(1, 5)): token stationary distribution (power iteration)",
+   "abs_discrepancy": 8.107166355103557e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "A(V=16,lags=(1, 5)): parent-pair stationary distribution",
+   "abs_discrepancy": 3.2248298699796146e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "A(V=16,lags=(1, 5)): transition kernel K[a,b,.]",
+   "abs_discrepancy": 0.0004227720738688434,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 5.584806523665744,
+   "min_context_visits": 6251137.0,
+   "transitions": 2554000000.0
+  },
+  {
+   "name": "A(V=16,lags=(1, 5)): entropy rate vs MC",
+   "abs_discrepancy": 8.95928869204532e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "A(V=32,lags=(1, 4)): token stationary distribution (power iteration)",
+   "abs_discrepancy": 4.275107144235957e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "A(V=32,lags=(1, 4)): parent-pair stationary distribution",
+   "abs_discrepancy": 1.1861608698868816e-06,
+   "tolerance": 0.001,
+   "pass": true
+  },
+  {
+   "name": "A(V=32,lags=(1, 4)): transition kernel K[a,b,.]",
+   "abs_discrepancy": 0.0005150188161485436,
+   "tolerance": 0.001,
+   "pass": true,
+   "max_abs_z": 13.835554782441227,
+   "min_context_visits": 6255839.0,
+   "transitions": 8010000000.0
+  },
+  {
+   "name": "A(V=32,lags=(1, 4)): entropy rate vs MC",
+   "abs_discrepancy": 6.697982787962076e-06,
+   "tolerance": 0.001,
+   "pass": true
+  }
+ ],
+ "regime_A": {
+  "A(V=16,lags=(1, 5))": {
+   "entropy_rate_nats": 1.8429215993190984,
+   "unigram_entropy_nats": 2.767957695339941,
+   "power_iterations": 76,
+   "n_states": 1048576,
+   "min_pair_prob": 0.00244673886276826,
+   "transitions_simulated": 2554000000.0
+  },
+  "A(V=32,lags=(1, 4))": {
+   "entropy_rate_nats": 2.4859166945347813,
+   "unigram_entropy_nats": 3.464225589144845,
+   "power_iterations": 47,
+   "n_states": 1048576,
+   "min_pair_prob": 0.000780201463432879,
+   "transitions_simulated": 8010000000.0
+  }
+ },
+ "regime_B": {
+  "B(V=3,T=128,alpha=1.0)": {
+   "oracle_ce_nats": {
+    "kernel": 0.8195318668550631,
+    "bayes": 0.8770197866651399,
+    "plugin": 1.1024281824213975,
+    "ic_unigram": 1.0037864991494603,
+    "unigram": 1.0986122886681093
+   },
+   "bayes_vs_baselines": {
+    "plugin": {
+     "mean_gap_nats": 0.22541222193017896,
+     "t": 397.9141389215877,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "ic_unigram": {
+     "mean_gap_nats": 0.12724708538984023,
+     "t": 111.98562099849103,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "unigram": {
+     "mean_gap_nats": 0.22048660735412784,
+     "t": 135.16031387743368,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    }
+   },
+   "E_KL_kernel_bayes": 0.05752011765289664,
+   "E_KL_bayes_ic_unigram": 0.12677835989741967
+  },
+  "B(V=3,T=128,alpha=0.2)": {
+   "oracle_ce_nats": {
+    "kernel": 0.36559734691170936,
+    "bayes": 0.4224051198106654,
+    "plugin": 0.4966126836283864,
+    "ic_unigram": 0.6994202446333792,
+    "unigram": 1.0986122886681093
+   },
+   "bayes_vs_baselines": {
+    "plugin": {
+     "mean_gap_nats": 0.07375980064565515,
+     "t": 115.27990362332937,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "ic_unigram": {
+     "mean_gap_nats": 0.27737243565268954,
+     "t": 108.35448534437207,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "unigram": {
+     "mean_gap_nats": 0.6804398618433192,
+     "t": 241.10902693029612,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    }
+   },
+   "E_KL_kernel_bayes": 0.056834817471462504,
+   "E_KL_bayes_ic_unigram": 0.27697857161423917
+  },
+  "B(V=3,T=256,alpha=1.0)": {
+   "oracle_ce_nats": {
+    "kernel": 0.8189658246365116,
+    "bayes": 0.8551750528696767,
+    "plugin": 0.972148321101581,
+    "ic_unigram": 0.9936473381727506,
+    "unigram": 1.0986122886681096
+   },
+   "bayes_vs_baselines": {
+    "plugin": {
+     "mean_gap_nats": 0.1171700497021908,
+     "t": 474.32357038177577,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "ic_unigram": {
+     "mean_gap_nats": 0.13846847601577178,
+     "t": 123.11198285166954,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "unigram": {
+     "mean_gap_nats": 0.2418854807606135,
+     "t": 150.06708364355657,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    }
+   },
+   "E_KL_kernel_bayes": 0.036217520019580236,
+   "E_KL_bayes_ic_unigram": 0.13847090528960823
+  },
+  "B(V=3,T=256,alpha=0.2)": {
+   "oracle_ce_nats": {
+    "kernel": 0.3635913691243809,
+    "bayes": 0.39736185925741946,
+    "plugin": 0.4373848738764333,
+    "ic_unigram": 0.6808509041511661,
+    "unigram": 1.0986122886681096
+   },
+   "bayes_vs_baselines": {
+    "plugin": {
+     "mean_gap_nats": 0.039852576936757894,
+     "t": 123.06372713287556,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "ic_unigram": {
+     "mean_gap_nats": 0.2845542446869167,
+     "t": 109.11919644546012,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    },
+    "unigram": {
+     "mean_gap_nats": 0.7047378829660271,
+     "t": 256.29110583111367,
+     "p_t": 0.0,
+     "p_wilcoxon": 0.0,
+     "pass": true
+    }
+   },
+   "E_KL_kernel_bayes": 0.03376391322219526,
+   "E_KL_bayes_ic_unigram": 0.28344933629194297
+  }
+ },
+ "provenance": {
+  "code_hash": "42fdf22396df7cdd",
+  "git": {
+   "commit": "HEAD",
+   "dirty": true
+  },
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0"
+ },
+ "n_sequences_per_check": 1000000,
+ "n_sequences_early_position_checks": 100000000,
+ "sample_size_rule": "sample sizes are fixed before sampling so that the 1e-3 tolerance is >= 5 standard errors",
+ "benchmark": {
+  "gpu": {
+   "L1": {
+    "ensemble_steps_per_s": 61.88449678740261,
+    "member_steps_per_s": 928.2674518110392,
+    "tokens_per_s": 7604366.965236033,
+    "n_params": 50499,
+    "flops_per_token": 131456,
+    "peak_vram_mb": 929.220703125
+   },
+   "L2": {
+    "ensemble_steps_per_s": 35.763094672838015,
+    "member_steps_per_s": 536.4464200925702,
+    "tokens_per_s": 4394569.073398335,
+    "n_params": 100483,
+    "flops_per_token": 262528,
+    "peak_vram_mb": 1600.00830078125
+   },
+   "L4": {
+    "ensemble_steps_per_s": 18.805460476556693,
+    "member_steps_per_s": 282.0819071483504,
+    "tokens_per_s": 2310814.9833592866,
+    "n_params": 200451,
+    "flops_per_token": 524672,
+    "peak_vram_mb": 2941.81201171875
+   },
+   "loop_L1_K2": {
+    "ensemble_steps_per_s": 36.35293317991451,
+    "member_steps_per_s": 545.2939976987176,
+    "tokens_per_s": 4467048.4291478945,
+    "n_params": 50499,
+    "flops_per_token": 262528,
+    "peak_vram_mb": 1591.126953125
+   },
+   "loop_L1_K6": {
+    "ensemble_steps_per_s": 13.075146036553623,
+    "member_steps_per_s": 196.12719054830433,
+    "tokens_per_s": 1606673.944971709,
+    "n_params": 50499,
+    "flops_per_token": 786816,
+    "peak_vram_mb": 4238.751953125
+   }
+  },
+  "cpu_L2_member_steps_per_s": 28.240027368698332,
+  "gpu_cpu_speedup_L2": 18.995959638735172,
+  "criterion": "speed-up > 5x and > 300 member-steps/s on the 2-layer ensemble",
+  "pass": true
+ },
+ "summary": {
+  "n_checks": 64,
+  "n_failed": 0,
+  "max_discrepancy": 0.0008070978790326588,
+  "criterion_1_frequencies_and_formulas": true,
+  "criterion_2_bayes_beats_baselines": true,
+  "criterion_3_throughput": true,
+  "seconds": 184.90153908729553,
+  "PASS": true
+ }
+}
