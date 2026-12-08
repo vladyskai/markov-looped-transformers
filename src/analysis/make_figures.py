@@ -469,31 +469,39 @@ def fig5():
 
 # --------------------------------------------------------------------------- Figure 6 (grokking check, appendix)
 def fig6(sweep="A_grok"):
-    """Regime A with few training sequences: training KL (dashed) and unseen-context KL (solid) against the step,
-    one panel per weight decay; each architecture at its selected learning rate."""
+    """Grokking check (Regime A with few training sequences), one column per weight decay, all architectures at the
+    smallest learning rate. Top: excess KL to the true kernel on unseen contexts. Bottom: training loss; below the
+    entropy rate of the chain (dashed) a model is fitting the sampled continuations of the training set."""
     import yaml
     from matplotlib.lines import Line2D
     cfg = yaml.safe_load((ROOT / "configs" / f"{sweep}.yaml").read_text(encoding="utf-8"))
     wds = [(a["name"], a["train"]["weight_decay"]) for a in cfg["axes"]["wd"]]
     archs = [a["name"] for a in cfg["axes"]["arch"]]
-    fig, axes = plt.subplots(1, len(wds), figsize=(W2, 2.2), sharey=True)
-    for ax, (wname, wd), tag in zip(axes, wds, "abc"):
+    lr = min(cfg["lrs"])
+    fig, axes = plt.subplots(2, len(wds), figsize=(W2, 3.5), sharex=True, sharey="row")
+    job0 = f"{archs[0]}__{wds[0][0]}"
+    entropy = oracle_value(sweep, job0, "kernel", which="final", mask="unseen", col="ce")
+    for j, ((wname, wd), tag) in enumerate(zip(wds, "abc")):
         for arch in archs:
-            job = f"{arch}__{wname}"
             st = FAMILY[family_of(arch)]
-            for key, ls in (("test/kl_kernel/unseen", "-"), ("train/kl_kernel/all", "--")):
-                x, Y = curve(sweep, job, key)
-                seed_band(ax, x[1:], Y[:, 1:], dict(color=st["color"], ls=ls), lw=1.0, alpha=0.15)
-        hline(ax, oracle_value(sweep, f"{archs[0]}__{wname}", "struct_bayes", which="final", mask="unseen"), dict(color=OI["grey"], ls=":"))
-        hline(ax, oracle_value(sweep, f"{archs[0]}__{wname}", "lag1", which="final", mask="unseen"), dict(color=OI["grey"], ls="--"))
-        ax.set_xscale("log"); ax.set_yscale("log")
-        ax.set_title(f"({tag}) weight decay {wd:g}", loc="left"); ax.set_xlabel("training step")
-    axes[0].set_ylabel("excess KL to kernel")
+            x, Y = curve(sweep, f"{arch}__{wname}", "test/kl_kernel/unseen", lr=lr)
+            seed_band(axes[0, j], x[1:], Y[:, 1:], dict(color=st["color"], ls="-"), lw=1.0, alpha=0.15)
+            x, Y = curve(sweep, f"{arch}__{wname}", "train_loss", lr=lr)
+            seed_band(axes[1, j], x[1:], Y[:, 1:], dict(color=st["color"], ls="-"), lw=1.0, alpha=0.15)
+        hline(axes[0, j], oracle_value(sweep, job0, "struct_bayes", which="final", mask="unseen"), dict(color=OI["grey"], ls=":"))
+        hline(axes[0, j], oracle_value(sweep, job0, "lag1", which="final", mask="unseen"), dict(color=OI["grey"], ls="--"))
+        hline(axes[1, j], entropy, dict(color=OI["black"], ls="--"))
+        axes[0, j].set_xscale("log"); axes[0, j].set_yscale("log")
+        axes[0, j].set_title(f"({tag}) weight decay {wd:g}", loc="left")
+        axes[1, j].set_xlabel("training step")
+    axes[0, 0].set_ylabel("excess KL, unseen contexts")
+    axes[1, 0].set_ylabel("training loss (nats/token)")
     names = {"L1": "1-layer", "L2": "Unrolled, $L=2$", "loopL1_K2": "Looped L1, $K=2$"}
     h = [Line2D([], [], color=FAMILY[family_of(a)]["color"], lw=1.0, label=names.get(a, a)) for a in archs]
-    h += [Line2D([], [], color="k", lw=1.0, ls="-", label="unseen contexts (test)"), Line2D([], [], color="k", lw=1.0, ls="--", label="training set"),
-          Line2D([], [], color=OI["grey"], lw=0.8, ls="--", label="lag-1 oracle"), Line2D([], [], color=OI["grey"], lw=0.8, ls=":", label="best from training set")]
-    fig.legend(handles=h, loc="outside lower center", ncol=4, columnspacing=1.0, handlelength=2.0, fontsize=6)
+    h += [Line2D([], [], color=OI["grey"], lw=0.8, ls="--", label="lag-1 predictor"),
+          Line2D([], [], color=OI["grey"], lw=0.8, ls=":", label="best from training set"),
+          Line2D([], [], color=OI["black"], lw=0.8, ls="--", label="entropy rate of the chain")]
+    fig.legend(handles=h, loc="outside lower center", ncol=6, columnspacing=1.0, handlelength=2.0, fontsize=6)
     save(fig, "fig6_grokking")
 
 

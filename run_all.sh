@@ -43,8 +43,14 @@ if ls results/B_main/*/ckpt.pt > /dev/null 2>&1; then
   $PY -m src.analysis.extrapolate B_main
   $PY -m src.analysis.mech_run B_main
   $PY -m src.analysis.mech_run B_heads
-  $PY -m src.analysis.lag_profile A_heads
   $PY -m src.analysis.histogram_oracle
+  # Regime A: evaluate every parameter snapshot on the test set (early stopping selects the step on
+  # the validation curve), then refresh the summary tables and measure attention by relative offset
+  for sweep in A_V16 A_V32 A_heads; do $PY -m src.analysis.early_stop $sweep; done
+  $PY -m src.analysis.aggregate > logs/aggregate.txt
+  $PY -m src.analysis.stats > logs/stats.txt
+  $PY -m src.analysis.lag_profile A_V16
+  $PY -m src.analysis.lag_profile A_heads
 fi
 $PY -m src.analysis.mech_summary > logs/mech_summary.txt
 

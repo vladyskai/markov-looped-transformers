@@ -51,6 +51,15 @@ best that can be extracted from the finite data (\res{A16.oracle.struct_bayes.un
 lag-$1$ estimator that uses only the nearer parent (\res{A16.oracle.lag1.unseen}); and the unigram estimator
 (\res{A16.oracle.unigram.unseen}). Model width, heads and optimiser are those of Regime B.
 
+\emph{Early stopping.} Because the training set is fixed, every model eventually memorises it and its loss on fresh
+sequences rises again (\Cref{sec:regimea}); numbers at the last step would measure how fast a model memorises. We
+therefore use three disjoint sets. The parameters of every run are stored at each evaluation step (every
+\res{A16.eval_every} steps). For each run, the stopping step is the one with the lowest excess KL on the validation
+(curve) set; for each architecture, the learning rate is the one with the lowest mean validation KL at the stopping
+steps of its seeds. The reported ``early-stopped'' numbers are computed on the final (test) set with the parameters
+stored at the stopping step; the test set is never used for a selection. We report end-of-training numbers next to
+them.
+
 \paragraph{Verification of generators and reference predictors.} Before any model was trained, the samplers and the
 analytical predictors were checked against each other: \res{m0.n_checks} comparisons of empirical frequencies and
 Monte-Carlo losses on at least \res{m0.n_seq} sequences with stationary laws, transition kernels, entropy rates and the
@@ -66,8 +75,19 @@ runs with deterministic algorithms enabled, for which a rerun reproduces every m
 run as a replication: over its \res{repl.n_runs} runs the excess KL differs from the deterministic run by a median of
 \res{repl.median_abs_diff} nats and at most \res{repl.max_abs_diff} nats (\res{repl.pe.max_abs_diff} for models with
 positional encodings; the largest differences occur in NoPE runs that are still improving when training stops), the
-means over seeds of the \res{B_main.n_jobs} architectures at their selected learning rates differ by at most
+means over seeds of every (architecture, learning rate) configuration differ by at most
 \res{repl.max_abs_diff_config_mean}, and \res{repl.n_escape_flips} runs change their escaped status.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig6_grokking.pdf}
+  \caption{Grokking check in Regime A with \res{grok.n_train} training sequences (RoPE, learning rate
+  \res{grok.lr1}; medians over \res{hp.n_seeds} seeds, bands from minimum to maximum). Top: excess KL to the true
+  kernel on contexts that never occur in training. Bottom: training loss; below the entropy rate of the chain a
+  model fits the sampled continuations of its training set. Every model generalises first and memorises afterwards,
+  for every weight decay; no run recovers.}
+  \label{fig:grok}
+\end{figure}
 
 \begin{table}[h]
   \centering

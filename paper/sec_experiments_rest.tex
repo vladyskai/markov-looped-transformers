@@ -48,3 +48,84 @@ blocks and tied embeddings (\res{R0_fig1.loopL2_K2__gpt2__tied__pq1.3.lr1.esc} a
 that re-injecting the embedding at every iteration strengthens the direct embedding-to-unembedding path; with tied
 weights that path favours repeating the current token while a chain with $p+q>1$ favours switching, which is how the
 unigram point arises in the analysis of \citet{makkuva2025attention}.
+
+% ============================================================================ Regime A
+\subsection{A fixed higher-order chain: one layer suffices, and compute accelerates memorisation}
+\label{sec:regimea}
+
+Regime A asks a different question: does depth, untied or looped, help a model to generalise a \emph{rule} from a
+small fixed training set? The chain has $V=\res{A16.V}$ symbols and two parents at lags $\res{A16.lag1}$ and
+$\res{A16.lag2}$. The \res{A16.n_train} training sequences contain \res{A16.pct_ctx_seen}\% of the
+\res{A16.n_ctx_total} order-$\res{A16.lag2}$ contexts, and \res{A16.pct_test_unseen}\% of the positions of fresh
+sequences have a context that never occurs in training. A model that tabulates contexts cannot generalise; a model
+that finds the two parents has only $V^2=\res{A16.n_rules}$ conditional distributions to estimate.
+
+\begin{table}[t]
+  \centering
+  \caption{Regime A: excess KL to the true kernel on the test set in units of $10^{-3}$ nats per token. ``ES'':
+  early stopping, with the step and the learning rate selected on the validation set (mean $\pm$ standard deviation
+  over \res{A16.n_seeds} seeds); ``end'': the same learning rate at the last training step. For $V=\res{A16.V}$ the
+  best predictor that can be built from the training set reaches \res{A16.oracle.struct_bayes.all.milli} and the
+  lag-$1$ predictor \res{A16.oracle.lag1.all.milli}.}
+  \label{tab:regimea}
+  \small
+  \input{tables/regime_a}
+\end{table}
+
+\paragraph{Every model learns the rule first and memorises afterwards.} \Cref{fig:gen}a shows the excess KL on
+unseen contexts during training. All models with positional information fall well below the lag-$1$ predictor
+within the first thousand steps and then rise again: with about \res{A16.epochs} passes over the same sequences,
+the training loss ends below the entropy rate of the chain in \res{A16.n_below_entropy} runs, which is only
+possible by fitting the sampled continuations. The rise is steeper for deeper models and larger learning rates; at
+learning rate \res{A16.lr_max} the $4$-layer RoPE model ends at an excess KL of
+\res{A_V16.L4__rope.endmax.unseen} on unseen contexts, far worse than the unigram predictor
+(\res{A16.oracle.unigram.unseen}). Numbers at the last step therefore measure how fast a model memorises, and we
+report early-stopped numbers, selected on a validation set and measured on a separate test set
+(\Cref{app:details}), next to them (\Cref{tab:regimea}).
+
+\paragraph{One layer suffices; depth and looping do not help.} With RoPE the early-stopped $1$-layer model reaches
+\res{A_V16.L1__rope.es.all}, the $2$-layer model \res{A_V16.L2__rope.es.all} and the $K=2$ looped block
+\res{A_V16.loopL1_K2__rope.es.all}. The order does not depend on the selection of the learning rate: among the
+\res{A16.pe.matched_lr.n} comparisons of a deeper or looped model with the $1$-layer model at the same positional
+scheme and learning rate, the $1$-layer model has the lower mean excess KL in
+\res{A16.pe.matched_lr.n_worse_than_L1} (and in \res{A16.pe.matched_lr.seeds_worse_than_L1} individual seeds).
+The models generalise the rule and not a table of contexts: at the stopping step the excess KL on unseen contexts
+differs from that on seen contexts by \res{A_V16.L1__rope.es.unseen_minus_seen} for the $1$-layer model and
+\res{A_V16.loopL1_K2__rope.es.unseen_minus_seen} for the looped one. This is the expected outcome once the
+structure of the task is taken into account. The two parents sit at fixed offsets and are read \emph{in parallel};
+no head has to use the output of another head, so there is nothing for a second layer or a second iteration to
+compose. The single-layer limitation of Regime B is a limitation of composition, not of Markov order.
+
+\paragraph{Without positional information every model stays at the lag-$1$ solution.} A parent at a fixed lag can
+only be found by position. Without positional encodings the early-stopped excess KL of all models and seeds lies
+between \res{A16.none.es_min} and \res{A16.none.es_max}, at the level of the lag-$1$ predictor
+(\res{A16.oracle.lag1.all}): the nearer parent is the current token and needs no attention, and the farther one is
+never found, at any depth and for any number of iterations (\res{A16.none.es_esc} runs fall below half the
+lag-$1$ excess KL, against \res{A16.pe.es_esc} with positional encodings).
+
+\paragraph{Looped against unrolled.} Early-stopped, the looped block with $K=2$ is on par with the $2$-layer model
+(\res{A_V16.loopL1_K2__rope.es.all} against \res{A_V16.L2__rope.es.all} with RoPE). It memorises more slowly: at
+the end of training at the same learning rate its excess KL on unseen contexts is
+\res{A_V16.loopL1_K2__rope.end.unseen}, against \res{A_V16.L2__rope.end.unseen} for the $2$-layer model and
+\res{A_V16.L1__rope.end.unseen} for the $1$-layer model. The second set of parameters of the unrolled model is
+used here for memorisation capacity, not for the rule.
+
+\paragraph{No delayed generalisation.} Memorisation followed by late generalisation (``grokking'',
+\citealp{power2022grokking}) would change the picture, so we looked for it under the conditions that favour it:
+only \res{grok.n_train} training sequences (\res{grok.pct_ctx_seen}\% of the contexts), \res{grok.steps} steps
+(about \res{grok.epochs} passes), weight decay in $\{\res{grok.wds}\}$, and an evaluation every
+\res{grok.eval_every} steps (\Cref{fig:grok} in \Cref{app:details}). All \res{grok.n_runs} runs memorise: their
+training loss falls below the entropy rate of the chain. We count a run as generalising late if, after its
+training loss has passed \res{grok.margin} nats below the entropy rate, its excess KL on unseen contexts falls
+below \res{grok.ratio} times the lowest value it had reached before; this happens in \res{grok.n_delayed} of the
+\res{grok.n_runs} runs. Generalisation comes first and is then lost: the $1$-layer model reaches
+\res{grok.L1__wd0.0.lr1.unseen_min} around step \res{grok.L1__wd0.0.lr1.unseen_min_step} (the lag-$1$ predictor has
+\res{grok.oracle.lag1}, the best predictor built from the training set \res{grok.oracle.struct_bayes}) and ends at
+\res{grok.L1__wd0.0.lr1.unseen_final}. The largest weight decay slows the loss of generalisation
+(\res{grok.L1__wd1.0.lr1.unseen_final} at the end) without reversing it. With this little data the $2$-layer and
+looped models are again worse than the $1$-layer model at their best step (\res{grok.L2__wd0.0.lr1.unseen_min} and
+\res{grok.loopL1_K2__wd0.0.lr1.unseen_min}). The absence of grokking is plausible: in the algorithmic tasks where it
+is observed the labels are a deterministic function of the input, so a memorising and a generalising solution fit
+the training set equally well and regularisation can select between them, whereas here the continuations are
+random, the memorising solution has a strictly lower training loss than the true kernel, and nothing in the
+objective favours the rule once that solution is within reach.

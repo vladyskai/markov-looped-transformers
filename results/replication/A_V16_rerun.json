@@ -1,0 +1,12 @@
+{
+ "sweep": "A_V16",
+ "reference_commit": "255dc92",
+ "code_hash": [
+  "4d26fd553f5bc3f5"
+ ],
+ "n_jobs": 19,
+ "n_jobs_without_earlier_run": 2,
+ "n_runs": 285,
+ "n_metrics": 8835,
+ "max_abs_diff": 0.0
+}

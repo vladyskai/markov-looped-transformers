@@ -269,6 +269,7 @@ def main():
     print("Regime A / sparse-lag chains", flush=True)
     verify_sparse(out, 16, (1, 5))
     verify_sparse(out, 32, (1, 4))
+    verify_sparse(out, 16, (2, 5))     # the head-budget diagnostic (configs/A_heads.yaml)
     print("GPU micro-benchmark", flush=True)
     benchmark(out)
     stat_ok = all(t["pass"] for b in out["regime_B"].values() for t in b["bayes_vs_baselines"].values())

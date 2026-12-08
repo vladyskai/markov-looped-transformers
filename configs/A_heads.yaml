@@ -1,17 +1,19 @@
-# Head-budget diagnostic on Regime A (V=16): one attention head per block. The two parents (t-1, t-5) then have
-# to be read through a single head: in one pass by splitting its attention, or in two passes by attending to a
-# different lag at each block application (which a looped block must do with the same weights).
+# Head-budget diagnostic on Regime A (V=16). With parents (t-1, t-5) the nearer parent is the current token and
+# only ONE attention lookup is needed (measured: both heads of the 1-layer model attend to offset 4). Here the
+# parents are (t-2, t-5), so BOTH have to be fetched by attention. With H = 2 heads one layer can read them in
+# parallel; with H = 1 a single pass has to split one attention pattern over the two offsets, whereas two passes
+# can read one parent each - which a looped block must do with the same head (a different lag at each iteration).
 name: A_heads
 task:
   type: sparse_lag
   V: 16
   T: 64
-  lags: [1, 5]
+  lags: [2, 5]
   kernel_alpha: 0.3
   kernel_seed: 0
   n_train: 2048
   data_seed: 0
-model: {d_model: 64, n_heads: 1, mlp_ratio: 4}
+model: {d_model: 64, n_heads: 2, mlp_ratio: 4}
 train: {steps: 12000, batch_size: 64, eval_every: 200, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
   n_eval_curve: 512, n_eval_final: 4096,
   # parameters are saved at every evaluation step so that the checkpoint selected on the validation (curve) set
@@ -27,12 +29,13 @@ axes:
     model: {n_layers: 2}
   - name: loopL1_K2
     model: {n_loops: 2, loop_variant: L1}
-  - name: loopL2_K2
-    model: {n_loops: 2, loop_variant: L2}
   - name: loopL3_K2
     model: {n_loops: 2, loop_variant: L3}
-  - name: loopL1_K4
-    model: {n_loops: 4, loop_variant: L1}
+  heads:
+  - name: H1
+    model: {n_heads: 1}
+  - name: H2
+    model: {n_heads: 2}
   pe:
   - name: rope
     model: {pos_enc: rope}

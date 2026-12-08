@@ -371,6 +371,9 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
     N.put(f"{tag}.n_train", t["n_train"], integer(t["n_train"])); N.put(f"{tag}.kernel_alpha", f"{t['kernel_alpha']:g}")
     N.put(f"{tag}.n_ctx_total", t["V"] ** m, integer(t["V"] ** m)); N.put(f"{tag}.n_rules", t["V"] ** 2)
     N.put(f"{tag}.steps", c["train"]["steps"], integer(c["train"]["steps"])); N.put(f"{tag}.batch", c["train"]["batch_size"])
+    N.put(f"{tag}.eval_every", c["train"]["eval_every"])
+    lr_mid = sorted(c["lrs"])[len(c["lrs"]) // 2]      # the learning rate shown in the Regime A trajectory panel
+    N.put(f"{tag}.lr_mid", lr_mid, lr_tex(lr_mid)); N.put(f"{tag}.n_lrs", len(c["lrs"])); N.put(f"{tag}.n_seeds", len(c["seeds"]))
     task = make_task(t)
     N.put(f"{tag}.n_ctx_seen", int(task.train_ctx.numel()), integer(task.train_ctx.numel()))
     N.put(f"{tag}.pct_ctx_seen", 100 * task.train_ctx.numel() / t["V"] ** m, fnum(100 * task.train_ctx.numel() / t["V"] ** m, 1))
@@ -385,6 +388,7 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
     for _, r in o.iterrows():
         if r.oracle != "kernel":
             N.put(f"{tag}.oracle.{r.oracle}.{r['mask']}", r.excess_kl, fnum(r.excess_kl))
+            N.put(f"{tag}.oracle.{r.oracle}.{r['mask']}.milli", 1e3 * r.excess_kl, f"{1e3 * r.excess_kl:.0f}")
     N.put(f"{tag}.kernel_ce", o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], fnum(o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0], 3))
     r = runs[runs.sweep == sweep]
     N.put(f"{sweep}.n_runs", len(r), integer(len(r))); N.put(f"{sweep}.n_diverged", int(r.diverged.sum())); N.put(f"{sweep}.n_jobs", r.job.nunique())
@@ -417,6 +421,35 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
             N.put(f"{sweep}.{job}.es.diff_vs_L1", d.mean(), f"\\ensuremath{{{d.mean():+.4f}}}")
             N.put(f"{sweep}.{job}.es.p_vs_L1", t.pvalue, pval(t.pvalue))
             N.put(f"{sweep}.{job}.es.n_worse_than_L1", f"{int((d > 0).sum())}/{len(d)}")
+    # matched learning rates (no selection): early-stopped excess KL of every job at every learning rate, and how
+    # often a deeper / looped model is worse than the 1-layer model with the same positional scheme and learning rate
+    lrs = sorted(r.lr.unique())
+    m = r.groupby(["job", "lr"]).es_kl.mean()
+    for (job, lr), v in m.items():
+        N.put(f"{sweep}.{job}.lr{lrs.index(lr) + 1}.es.all", v, fnum(v))
+    n_cmp = n_worse = n_seed_cmp = n_seed_worse = 0
+    for job in r.job.unique():
+        arch, _, group = job.partition("__")
+        if arch == "L1" or group == "none" or f"L1__{group}" not in m.index.get_level_values(0):
+            continue
+        for lr in lrs:
+            a = r[(r.job == job) & np.isclose(r.lr, lr)].set_index("seed").es_kl
+            b = r[(r.job == f"L1__{group}") & np.isclose(r.lr, lr)].set_index("seed").es_kl
+            n_cmp += 1; n_worse += bool(a.mean() > b.mean()); n_seed_cmp += len(a); n_seed_worse += int((a > b.reindex(a.index)).sum())
+    N.put(f"{tag}.pe.matched_lr.n", n_cmp); N.put(f"{tag}.pe.matched_lr.n_worse_than_L1", n_worse)
+    N.put(f"{tag}.pe.matched_lr.seeds_worse_than_L1", f"{n_seed_worse}/{n_seed_cmp}")
+    sel_lr = best[best.sweep == sweep]
+    N.put(f"{tag}.n_lr_min_selected", int(np.isclose(sel_lr.lr, lrs[0]).sum())); N.put(f"{tag}.n_jobs", len(sel_lr))
+    # escape from the lag-1 solution, judged at the early-stopped step (the end of training is a memorised state)
+    thr = r.collapse_threshold.iloc[0]
+    N.put(f"{tag}.threshold", thr, fnum(thr, 3))
+    for name, g in (("pe", r[r.pos_enc != "none"]), ("none", r[r.pos_enc == "none"])):
+        if len(g):
+            N.put(f"{tag}.{name}.es_esc", f"{int((g.es_kl < thr).sum())}/{len(g)}")
+            N.put(f"{tag}.{name}.es_min", g.es_kl.min(), fnum(g.es_kl.min(), 3)); N.put(f"{tag}.{name}.es_max", g.es_kl.max(), fnum(g.es_kl.max(), 3))
+    # memorisation: runs whose training loss ends below the entropy rate of the chain
+    ent = float(o[(o.oracle == "kernel") & (o["mask"] == "all")].ce.iloc[0])
+    N.put(f"{tag}.n_below_entropy", f"{int((r['train/ce/all'] < ent).sum())}/{len(r)}")
     return r
 
 
@@ -471,6 +504,7 @@ def grok_numbers(N: Numbers, sweep="A_grok"):
     ent = float(oo[oo.oracle == "kernel"].ce.iloc[0])          # entropy rate of the chain (loss of the true kernel)
     N.put("grok.entropy", ent, fnum(ent, 3))
     lrs = sorted(c["lrs"])
+    N.put("grok.lr1", lrs[0], lr_tex(lrs[0])); N.put("grok.n_seeds", len(c["seeds"]))
     n_delayed, n_total, n_memorised = 0, 0, 0
     for job_dir in sorted(p.parent for p in (RES / sweep).glob("*/final.json")):
         cur = pd.read_parquet(job_dir / "curves.parquet")
@@ -492,12 +526,13 @@ def grok_numbers(N: Numbers, sweep="A_grok"):
                 if len(onset):
                     n_memorised += 1
                     before, after = te[seed].loc[:onset[0]], te[seed].loc[onset[0]:]
-                    n_delayed += bool(after.min() < 0.9 * before.min())
+                    n_delayed += bool(after.min() < GROK_RATIO * before.min())
     N.put("grok.n_runs", n_total); N.put("grok.n_delayed", n_delayed); N.put("grok.n_memorised", n_memorised)
-    N.put("grok.margin", f"{GROK_MARGIN:g}")
+    N.put("grok.margin", f"{GROK_MARGIN:g}"); N.put("grok.ratio", f"{GROK_RATIO:g}")
 
 
 GROK_MARGIN = 0.05   # nats below the entropy rate at which a run counts as memorising
+GROK_RATIO = 0.9     # late generalisation: unseen-context KL falls below this fraction of its earlier minimum
 
 
 # --------------------------------------------------------------------------- robustness sweeps (Regime B)

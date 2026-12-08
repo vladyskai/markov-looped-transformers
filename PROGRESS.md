@@ -138,3 +138,19 @@ step and `src/analysis/early_stop.py` evaluates the snapshots on the final sets
 (`final_curves.parquet`); `aggregate.py` adds the `es_*` columns and `best_es.parquet`. A_V16 is being
 re-run with snapshots (queue `q12`, in parallel with `q11`). End-of-training numbers are kept and
 reported next to the early-stopped ones.
+
+**Paused at 17:00 (2026-12-08) at the user's request; to be resumed at night.** State on disk:
+* complete with the final code (hash `4d26fd553f5bc3f5`): R0_fig1 (48 jobs), A_V16 (21 jobs, with snapshots), A_grok
+  (9 jobs), R0_long 6 of 8 jobs (missing: loopL1_K4 x {gpt2, simple}); B_main still run 1 (old hash).
+* `python -m src.analysis.rerun_check A_V16 255dc92`: the A_V16 re-run reproduces the first run bitwise
+  (19 jobs with an earlier run in git, 285 runs, 8835 metrics, max |difference| = 0.0), although the GPU was shared
+  with a second training process (`results/replication/A_V16_rerun.json`).
+* early-stopping evaluation (`early_stop A_V16`): 13 of 21 jobs have `final_curves.parquet`; the rest is pending.
+* Grokking check finished: 0 of 90 runs show delayed generalisation (all memorise; Figure 6).
+* A_heads was redesigned before it ran: parents at lags (2, 5) and H in {1, 2}. Reason: with lags (1, 5) the
+  nearer parent is the current token, so the 1-layer model needs a single attention lookup (measured on the
+  early-stopped A_V16 models: both heads put 0.7-0.96 of their attention on offset 4) and a one-head run would
+  not have tested a head budget.
+* still to run (GPU, about 9-10 h): R0_long (2 jobs), B_heads, mech_run B_heads, A_heads, early_stop A_V16 (rest) /
+  A_heads / A_V32, lag_profile A_V16 / A_heads, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe,
+  B_T256_a02, A_V32, histogram_oracle, B_main --force, extrapolate B_main, mech_run B_main, verify_m0 (idle GPU).

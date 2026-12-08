@@ -33,12 +33,17 @@ the main sweep \res{B_main.n_diverged} diverged.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{../figures/fig2_dynamics.pdf}
-  \caption{Training dynamics in Regime B ($T=\res{B.T}$, $\alpha=\res{B.alpha}$): excess KL to the Bayes predictor on
-  the curve set, at each architecture's selected learning rate. Lines are medians over \res{hp.n_seeds} seeds and
-  bands span the minimum and maximum over seeds. The $1$-layer model never leaves the neighbourhood of the
-  in-context unigram predictor; the $2$-layer model and the looped block with $K=2$, which has the parameters of the
-  $1$-layer model, leave it within the first few hundred steps and follow each other closely. Without positional
-  encodings (c) both improve only slowly.}
+  \caption{Training dynamics. \textbf{(a--c)} Regime B ($T=\res{B.T}$, $\alpha=\res{B.alpha}$): excess KL to the
+  Bayes predictor on the curve set for the three positional schemes, at each architecture's selected learning rate;
+  horizontal lines are the analytical in-context unigram and global unigram predictors (the Bayes predictor is at
+  zero). Lines are medians over \res{hp.n_seeds} seeds and bands span the minimum and maximum over seeds. The
+  $1$-layer model never leaves the neighbourhood of the in-context unigram predictor; the $2$-layer model and the
+  looped block with $K=2$ and $K=4$, which has the parameters of the $1$-layer model, leave it within the first few
+  hundred steps. Without positional encodings (c) two passes improve only slowly. \textbf{(d)} The same RoPE runs as
+  cross-entropy, between the Bayes-optimal loss and the two unigram losses. \textbf{(e)} Binary chain of
+  \citet{makkuva2025attention} (\Cref{sec:regime0}; no normalisation, tied embeddings, $p+q>1$): every run of the
+  $1$-layer and the $K=2$ looped model at learning rate \res{R0.lr1}. \textbf{(f)} The same setting: fraction of runs
+  (all seeds and both learning rates) still at the unigram solution, with 95\% Wilson intervals.}
   \label{fig:dynamics}
 \end{figure}
 
