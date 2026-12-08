@@ -23,7 +23,11 @@ DEFAULT = {
 
 def main():
     for arg in sys.argv[1:]:
-        job = deep_update(json.loads(json.dumps(DEFAULT)), json.loads(arg))
+        over = json.loads(arg)
+        job = json.loads(json.dumps(DEFAULT))
+        if "type" in over.get("task", {}):
+            job["task"] = over.pop("task")
+        job = deep_update(job, over)
         r = train_job(job, None, verbose=False)
         prim = r["primary_ref"]
         df = pd.DataFrame(r["curves"])

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import hashlib
 import itertools
 import json
@@ -38,8 +39,12 @@ EVAL_SEED = 10_000
 
 # --------------------------------------------------------------------------- provenance
 def code_hash() -> str:
+    """Hash of the files that determine a training run (trainer, data, models); analysis scripts
+    are excluded so that post-hoc tooling can evolve without invalidating recorded runs."""
     h = hashlib.sha256()
-    for f in sorted((ROOT / "src").rglob("*.py")):
+    files = [ROOT / "src" / "train.py", *sorted((ROOT / "src" / "data").glob("*.py")),
+             *sorted((ROOT / "src" / "models").glob("*.py"))]
+    for f in files:
         h.update(f.relative_to(ROOT).as_posix().encode())
         h.update(f.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()[:16]
@@ -51,10 +56,13 @@ def git_state() -> dict:
             return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         except OSError:
             return ""
-    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "src", "configs"))}
+    return {"commit": run("rev-parse", "HEAD"),
+            "dirty": bool(run("status", "--porcelain", "--", "src/train.py", "src/data", "src/models", "configs"))}
 
 
+@functools.lru_cache(maxsize=1)
 def provenance() -> dict:
+    """Captured once per process (first call), i.e. for the code that is actually loaded."""
     return {
         "code_hash": code_hash(), "git": git_state(), "torch": torch.__version__,
         "cuda": torch.version.cuda, "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
@@ -325,6 +333,7 @@ def main():
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
     sweep = load_sweep(args.config)
+    provenance()  # pin code hash / commit before any training starts
     jobs = expand_jobs(sweep)
     i, n = map(int, args.shard.split("/"))
     todo = [j for idx, j in enumerate(jobs) if idx % n == i and (args.only is None or args.only in j["name"])]
