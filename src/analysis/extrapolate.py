@@ -24,6 +24,7 @@ from ..train import EVAL_SEED, ROOT, evaluate, load_ensemble
 K_TESTS = (1, 2, 3, 4, 6, 8)
 T_TESTS = (128, 256, 512)
 BUCKETS = ((0, 32), (32, 128), (128, 256), (256, 512))
+N_EVAL = 1024  # held-out sequences per evaluation
 
 
 def bucketed_eval_set(task, T, n, device):
@@ -39,7 +40,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sweep")
     ap.add_argument("--only", default=None)
-    ap.add_argument("--n", type=int, default=1024)
+    ap.add_argument("--n", type=int, default=N_EVAL)
     args = ap.parse_args()
     rows, sets = [], {}
     for jd in sorted((ROOT / "results" / args.sweep).iterdir()):

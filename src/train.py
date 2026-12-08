@@ -206,6 +206,7 @@ def train_job(job: dict, out_dir: Path | None, device="cuda", verbose=True) -> d
     loss_mask = curve_sets["test"].masks["all"][0]
 
     steps, eval_every = tcfg["steps"], tcfg["eval_every"]
+    eval_chunk = tcfg.get("eval_chunk", 512)  # evaluation sequences per forward pass (memory: E * chunk * T^2 * H)
     snap_steps = set(tcfg.get("snapshot_steps", []))
     rows, snaps = [], {}
     acc_loss = torch.zeros(E, device=device)
@@ -216,7 +217,7 @@ def train_job(job: dict, out_dir: Path | None, device="cuda", verbose=True) -> d
         nonlocal acc_loss, acc_gn, acc_n
         ms = {}
         for sn, es in curve_sets.items():
-            for k, v in evaluate(ens, es).items():
+            for k, v in evaluate(ens, es, eval_chunk).items():
                 ms[f"{sn}/{k}"] = v
         tl = (acc_loss / max(acc_n, 1)).cpu()
         gn = (acc_gn / max(acc_n, 1)).cpu()
@@ -259,7 +260,7 @@ def train_job(job: dict, out_dir: Path | None, device="cuda", verbose=True) -> d
 
     final = {}
     for sn, es in final_sets.items():
-        for k, v in evaluate(ens, es).items():
+        for k, v in evaluate(ens, es, eval_chunk).items():
             final[f"{sn}/{k}"] = v
     n_params = count_parameters(ens.base)
     result = {
