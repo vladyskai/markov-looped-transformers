@@ -135,8 +135,21 @@ The construction is checked numerically in the code release (the error falls fro
 $\beta=10$ to $\res{constr.err30}$ at $\beta=30$, for $K\in\{2,3,6\}$). The same head B plays two roles: with an
 empty $\prev$ slot it is a uniform averager, and once head A has filled the slot it becomes an induction head.
 Weight tying therefore does not prevent the previous-token $\to$ induction composition, because the composition is
-between \emph{heads}, and the residual stream tells the second pass that the first has happened. Two observations
-follow. First, $f_t$ is the plug-in estimate $N_t(x_t,\cdot)/N_t(x_t)$ (up to the single boundary term $j=0$);
+between \emph{heads}, and the residual stream tells the second pass that the first has happened.
+
+\begin{remark}[One head, two roles]
+\label{rem:onehead}
+For $K=2$ even a single head suffices. Gate the positional score by the query,
+$s_{tj}=\beta\,(1-\mathbf 1^\top\prev_t)\,\ind{t-j=1}+\beta\,\langle\prev_j,\cur_t\rangle$, and let the head copy
+$\cur_j$ into both the $\prev$ and the $\out$ slot, with the same MLP. In the first pass $\prev_t=0$, the head is a
+previous-token head, and the MLP erases its write to $\out$; in the second pass $\mathbf 1^\top\prev_t=1$, the
+positional term vanishes, and the \emph{same} head is an induction head. The two roles are then separated only in
+time (numerical check: error $\res{constr.onehead.err10}$ at $\beta=10$, $\res{constr.onehead.err30}$ at $\beta=30$).
+A tied block is therefore not forced to spend separate heads on roles that are needed at different iterations. \Cref{sec:robust} tests whether
+gradient descent finds such solutions.
+\end{remark}
+
+Two observations follow from \Cref{prop:loop}. First, $f_t$ is the plug-in estimate $N_t(x_t,\cdot)/N_t(x_t)$ (up to the single boundary term $j=0$);
 the Bayes predictor \eqref{eq:bayes} shrinks it towards uniform with weight $V\alpha/(N_t(x_t)+V\alpha)$, which
 needs the \emph{count} $N_t(x_t)$, while normalised attention delivers frequencies. Absolute positions make
 counts available ($n_t=(t+1)\cdot n_t/(t+1)$); relative positions do not, which is our working explanation for the

@@ -203,6 +203,8 @@ def construction_numbers(N: Numbers):
     for beta in (10, 30):
         e = max(worst_case_error(beta=float(beta), K=K, n=20) for K in (2, 3, 6))
         N.put(f"constr.err{beta}", e, sci(e, 0))
+        e1 = worst_case_error(beta=float(beta), K=2, n=20, one_head=True)
+        N.put(f"constr.onehead.err{beta}", e1, sci(e1, 0))
 
 
 def extrap_numbers(N: Numbers, sweep="B_main"):
@@ -312,6 +314,12 @@ def regime0_numbers(N: Numbers, out: Path):
         N.put(f"R0_fig1.main.{arch}.esc_other", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
         k = [v for key, v in cnt.items() if key[3] == main and key[0] == arch and key[1:3] == ("simple", "tied")]
         N.put(f"R0_fig1.main.{arch}.esc_simple_tied", f"{sum(a for a, _ in k)}/{sum(b for _, b in k)}")
+        if arch != "L1":  # Fisher exact test against the 1-layer model in the (no LN, tied) condition, learning rates pooled
+            from scipy.stats import fisher_exact
+            k1 = [v for key, v in cnt.items() if key[3] == main and key[0] == "L1" and key[1:3] == ("simple", "tied")]
+            a, na, b, nb = sum(x for x, _ in k), sum(x for _, x in k), sum(x for x, _ in k1), sum(x for _, x in k1)
+            p = fisher_exact([[a, na - a], [b, nb - b]], alternative="greater")[1]
+            N.put(f"R0_fig1.main.{arch}.fisher_vs_L1", p, pval(p))
     rows = []
     for arch in R0_ARCHS:
         cells = [arch_tex(arch)]

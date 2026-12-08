@@ -119,6 +119,7 @@ Fix committed in d223cc7 (code hash `4d26fd553f5bc3f5`). Consequences, handled a
   throughput criterion, 197 member-steps/s, because analysis jobs were sharing the GPU; its 60
   statistical checks passed with max discrepancy 5.15e-4).
 
-Queue `q6` (started 13:00) re-runs, in order: R0_fig1, A_V16, B_sparse, A_grok, R0_long, B_main
-(--force), extrapolate, mech_run, B_heads, B_postln, B_T256_a10, B_T256_a02, B_sparse_pe, A_V32,
-histogram_oracle, verify_m0.
+Queue `q11` (started 13:12, replacing `q6` so that new sweeps come before the replication of the main
+sweep) runs, in order: R0_fig1, A_V16, A_grok, R0_long, B_heads, mech_run B_heads, A_heads,
+lag_profile A_heads / A_V16, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe, B_T256_a02,
+A_V32, histogram_oracle, B_main (--force), extrapolate B_main, mech_run B_main, verify_m0.

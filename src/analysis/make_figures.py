@@ -199,14 +199,19 @@ def survival_panel(ax, archs):
 def fig2():
     """Training dynamics. Top: Regime B, excess KL to the Bayes predictor for three positional schemes.
     Bottom: Regime B loss against its analytical bounds; Regime 0 single runs; Regime 0 time to escape."""
-    fig, axes = plt.subplots(2, 3, figsize=(W2, 4.25))
+    from matplotlib.ticker import NullFormatter
+    fig = plt.figure(figsize=(W2, 4.25))
+    gs = fig.add_gridspec(2, 3)
+    top = [fig.add_subplot(gs[0, 0])]
+    top += [fig.add_subplot(gs[0, j], sharey=top[0]) for j in (1, 2)]
+    axes = np.array([top, [fig.add_subplot(gs[1, j]) for j in range(3)]])
     for ax, pe, tag in zip(axes[0], ("rope", "learned", "none"), "abc"):
         jobs = [(f"{a}__{pe}", st, lab) for a, st, lab in DYN_STYLES]
         dynamics_panel(ax, "B_main", jobs, "test/kl_bayes/all", ("ic_unigram", "unigram"))
         ax.set_title(f"({tag}) {PE_NAME[pe]}", loc="left")
         ax.set_xlabel("training step")
     for ax in axes[0, 1:]:
-        ax.sharey(axes[0, 0]); ax.tick_params(labelleft=False)
+        ax.tick_params(labelleft=False)
     axes[0, 0].set_ylabel("excess KL to Bayes (nats/token)")
     ax = axes[1, 0]
     dynamics_panel(ax, "B_main", [(f"{a}__rope", st, lab) for a, st, lab in DYN_STYLES], "test/ce/all",
@@ -220,6 +225,8 @@ def fig2():
     survival_panel(ax, DYN_STYLES)
     ax.set_title("(f) Binary chain: time to escape", loc="left"); ax.set_xlabel("training step")
     ax.set_ylabel("runs at unigram solution")
+    for ax in axes[1, 1:]:
+        ax.xaxis.set_minor_formatter(NullFormatter())
     h, l = axes[1, 0].get_legend_handles_labels()
     fig.legend(h, l, loc="outside lower center", ncol=4, columnspacing=1.2, handlelength=2.2)
     save(fig, "fig2_dynamics")

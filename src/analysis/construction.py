@@ -45,12 +45,36 @@ def looped_block(h: np.ndarray, V: int, beta: float, C: float = 1.0) -> np.ndarr
     return h
 
 
-def looped_forward(x: np.ndarray, V: int, beta: float, K: int = 2) -> np.ndarray:
+def one_head_block(h: np.ndarray, V: int, beta: float) -> np.ndarray:
+    """Single-head variant for K = 2 (Remark in the paper): one head whose positional score is gated by the query,
+
+        score(t, j) = beta * (1 - sum(prev_t)) * 1{t - j = 1} + beta * <prev_j, cur_t>,      OV: cur -> prev and out,
+
+    followed by the same MLP. In pass 1 the prev slot is empty and the head is a previous-token head (the MLP erases
+    what it wrote to out); in pass 2 the gate is zero and the same head is an induction head."""
+    T = h.shape[0]
+    cur, prev = h[:, :V], h[:, V:2 * V]
+    causal = np.tril(np.ones((T, T), dtype=bool))
+    t, j = np.indices((T, T))
+    score = beta * (1.0 - prev.sum(1, keepdims=True)) * (t - j == 1) + beta * (cur @ prev.T)
+    score = np.where(causal, score, -np.inf)
+    w = np.exp(score - score.max(1, keepdims=True))
+    w = w / w.sum(1, keepdims=True)
+    h = h.copy()
+    h[:, V:2 * V] += w @ cur
+    h[:, 2 * V:] += w @ cur
+    gate = h[:, V:2 * V].sum(1, keepdims=True) - 1.0
+    h[:, 2 * V:] -= np.maximum(h[:, 2 * V:] - gate, 0.0)
+    return h
+
+
+def looped_forward(x: np.ndarray, V: int, beta: float, K: int = 2, one_head: bool = False) -> np.ndarray:
     """out slot after K iterations, divided by K - 1. x [T] ints -> [T, V]."""
+    assert K == 2 or not one_head, "the single-head variant is exact for two passes only"
     h = np.zeros((len(x), 3 * V))
     h[np.arange(len(x)), x] = 1.0
     for _ in range(K):
-        h = looped_block(h, V, beta)
+        h = one_head_block(h, V, beta) if one_head else looped_block(h, V, beta)
     return h[:, 2 * V:] / (K - 1)
 
 
@@ -66,7 +90,7 @@ def transition_frequencies(x: np.ndarray, V: int) -> np.ndarray:
     return f
 
 
-def worst_case_error(V=3, T=64, beta=30.0, K=2, n=200, seed=0) -> float:
+def worst_case_error(V=3, T=64, beta=30.0, K=2, n=200, seed=0, one_head=False) -> float:
     rng = np.random.default_rng(seed)
     err = 0.0
     for _ in range(n):
@@ -77,7 +101,7 @@ def worst_case_error(V=3, T=64, beta=30.0, K=2, n=200, seed=0) -> float:
         x = np.array(x)
         f = transition_frequencies(x, V)
         seen = f.sum(1) > 0                      # positions with M_t non-empty
-        err = max(err, float(np.abs(looped_forward(x, V, beta, K) - f)[seen].max()))
+        err = max(err, float(np.abs(looped_forward(x, V, beta, K, one_head) - f)[seen].max()))
     return err
 
 

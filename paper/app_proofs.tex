@@ -28,6 +28,11 @@ normalisation and the unembedding act on position $t$ alone, so the output distr
 two quantities.
 \end{proof}
 
+A unit test in the code release checks the statement on the implementation used for the experiments: with random
+weights, the output of a $1$-layer NoPE model at the last position is unchanged when the prefix is permuted or
+repeated, for pre-LN, post-LN and normalisation-free blocks, and the invariance fails as soon as a second layer, a
+second loop iteration or a positional encoding is added.
+
 \begin{proof}[Proof of \Cref{cor:floor}]
 Write $\pbayes_t=\pbayes(\cdot\mid x_{0:t})$. For every $b$,
 $\log\frac{\pbayes_t(b)}{q(b)}=\log\frac{\pbayes_t(b)}{\bar p_t(b)}+\log\frac{\bar p_t(b)}{q(b)}$, and the last term

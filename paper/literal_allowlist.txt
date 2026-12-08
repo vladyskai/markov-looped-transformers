@@ -1,0 +1,20 @@
+# Numeric literals that may appear hand-typed in paper/*.tex (everything else must be a \res{key}).
+# Format: <literal><two spaces><why it is not a measured number>. Checked by src/analysis/audit.py.
+0  notation: indices, zero vectors, "excess KL 0 by definition", Regime 0 name
+1  notation: indices, "1-layer", K-1, unit weights; Proposition numbering
+2  notation: "2-layer", K >= 2, 2^{-n}, V^2 kernel rows, factor 2 in the FLOP formula
+3  notation: 3V residual slots; depths in the design grid {2,3,4}
+4  notation: design grid of depths / iterations {2,3,4,6}; 4d^2 in the FLOP formula
+5  notation: "five standard errors" (sample-size rule of the verification script, results/m0/verification.json: sample_size_rule)
+6  notation: design grid of iterations {2,3,4,6}
+8  design: K_test = 8 in the loop-extrapolation grid (also given by \res{extrap.K_tests})
+10  notation: powers of ten (10^{-3} units, beta = 10 of the construction check: key constr.err10)
+24  figure parameter: number of positions shown in the attention maps (make_figures.attention_map default n)
+30  construction check at beta = 30 (key constr.err30)
+32  position bucket boundary of the length-extrapolation analysis (keys extrap.*.T512.32-128)
+128  position bucket boundary (= training length; keys extrap.*.T512.128-256)
+256  position bucket boundary (keys extrap.*.T512.256-512)
+512  position bucket boundary (= \res{extrap.T_max})
+0.01  significance level fixed in the directive (p < 0.01)
+0.02  initialisation standard deviation (verified against src/models/transformer.py by the audit)
+5080  GPU model name (RTX 5080)

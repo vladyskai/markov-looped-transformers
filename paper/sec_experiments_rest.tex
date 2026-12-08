@@ -1,1 +1,50 @@
-% stub
+% ============================================================================ Regime 0
+\subsection{The binary chain of Makkuva et al.: a plateau that a second pass shortens}
+\label{sec:regime0}
+
+In Regime B the $1$-layer model fails because it cannot represent the solution. The setting in which the
+single-layer problem was first described is different: one fixed binary chain, whose optimal predictor depends on
+the current token only and is easily represented by one layer. There the unigram solution is a feature of the
+loss landscape. We replicate that setting with the training budget and hyperparameters of
+\citet{makkuva2025attention} (\Cref{app:details}), add looped models, and vary the three ingredients of their
+analysis: weight tying, the absence of normalisation, and $p+q>1$.
+
+\begin{table}[t]
+  \centering
+  \caption{Regime 0, chain $(p,q)=(\res{R0.main.p},\res{R0.main.q})$: number of seeds out of \res{R0.n_seeds} that
+  escaped the unigram solution within \res{R0.steps} training steps, for two learning rates per condition. ``No LN,
+  tied'' is the setting of the analysis of \citet{makkuva2025attention}. On the control chain
+  $(\res{R0.ctrl.p},\res{R0.ctrl.q})$ with $p+q<1$ every run of every model escapes
+  (\res{R0_fig1.ctrl.esc_all}).}
+  \label{tab:regime0}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \input{tables/regime0}
+\end{table}
+
+\paragraph{The single-layer unigram solution appears where the theory places it.} \Cref{tab:regime0} counts the
+runs that leave the unigram solution within the short budget of \res{R0.steps} steps. With tied embeddings, no
+normalisation and $p+q>1$, the $1$-layer model escapes in \res{R0_fig1.L1__simple__tied__pq1.3.lr1.esc} seeds at
+learning rate \res{R0.lr1} and in \res{R0_fig1.L1__simple__tied__pq1.3.lr2.esc} at \res{R0.lr2}; its median excess KL
+(\res{R0_fig1.L1__simple__tied__pq1.3.lr1.kl_median}) equals that of the unigram predictor
+(\res{R0.main.unigram_kl}). Removing any one of the three ingredients removes the effect: with untied embeddings,
+with pre-LN blocks, or on the chain with $p+q<1$, the $1$-layer model escapes in every seed
+(\res{R0_fig1.main.L1.esc_other} runs in the other three columns of \Cref{tab:regime0};
+\res{R0_fig1.ctrl.L1.esc_all} on the control chain). This agrees with the characterisation of
+\citet{makkuva2025attention}, for whom the unigram point is a local minimum exactly with weight tying and $p+q>1$,
+and it qualifies the phenomenon: a standard pre-LN block does not show it at all.
+
+\paragraph{Depth and looping.} In the same condition the $2$-layer model escapes in
+\res{R0_fig1.main.L2.esc_simple_tied} runs (both learning rates pooled) against
+\res{R0_fig1.main.L1.esc_simple_tied} for the $1$-layer model. The pure weight-tied block with $K=2$, which has
+the parameters of the $1$-layer model, escapes in \res{R0_fig1.main.loopL1_K2.esc_simple_tied} runs (Fisher exact
+test against the $1$-layer model, $p=$ \res{R0_fig1.main.loopL1_K2.fisher_vs_L1}), and with $K=4$ in
+\res{R0_fig1.main.loopL1_K4.esc_simple_tied} ($p=$ \res{R0_fig1.main.loopL1_K4.fisher_vs_L1}), as often as the
+$2$-layer model. At $K=2$ the looped block is thus better than one layer but, at the lower learning rate, slower
+than two untied layers. The looping variants are not equivalent here: input injection (L2) is the slowest
+(\res{R0_fig1.main.loopL2_K2.esc_simple_tied} runs), and it is the only model that also gets stuck with pre-LN
+blocks and tied embeddings (\res{R0_fig1.loopL2_K2__gpt2__tied__pq1.3.lr1.esc} and
+\res{R0_fig1.loopL2_K2__gpt2__tied__pq1.3.lr2.esc} seeds escape). A plausible reason, which we did not test, is
+that re-injecting the embedding at every iteration strengthens the direct embedding-to-unembedding path; with tied
+weights that path favours repeating the current token while a chain with $p+q>1$ favours switching, which is how the
+unigram point arises in the analysis of \citet{makkuva2025attention}.
