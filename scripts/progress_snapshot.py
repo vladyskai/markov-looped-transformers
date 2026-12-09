@@ -104,6 +104,7 @@ def queue_rows():
             if cur is not None and cur not in ended:
                 ended[cur] = m.group(1)
             cur = m.group(2).strip(); started[cur] = m.group(1)
+            ended.pop(cur, None)        # a step that was stopped and started again counts from its restart
             continue
         m = re.match(r"##### exit code (-?\d+)", line)
         if m and cur is not None:
