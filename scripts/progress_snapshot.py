@@ -58,13 +58,13 @@ MILESTONES = [
     ("M1", "Single-layer collapse reproduced", "Passed",
      "1-layer stays at the in-context unigram solution in 0/45 runs; 2 layers escape in every run."),
     ("M2", "Looped sweeps, efficiency, extrapolation", "Robustness sweeps running",
-     "Main sweep complete and analysed; 4 robustness sweeps still to train; main sweep re-run with the final code queued."),
+     "Main sweep complete and analysed; the remaining robustness sweeps and the re-run of the main sweep with the final code are in the queue."),
     ("M3", "Mechanism and causal ablations", "Done, re-run queued",
      "Role switching measured and ablated; one-head tests done in both regimes; analysis repeats after the main re-run."),
     ("M4", "Figures from results only", "7 figures rendered",
      "All figures render from results/; final re-render and visual check after the last sweep."),
-    ("M5", "Manuscript and audit", "Draft compiles, audit open",
-     "25-page draft; open items are listed in the audit table below."),
+    ("M5", "Manuscript and audit", "Draft compiles",
+     "25-page draft with every number generated from results; the audit table below is re-run on each snapshot and must pass again after the last sweep."),
 ]
 
 
