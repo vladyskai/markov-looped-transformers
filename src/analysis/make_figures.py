@@ -470,7 +470,7 @@ def fig5():
 
 
 # --------------------------------------------------------------------------- Figure 6 (grokking check, appendix)
-def fig6(sweep="A_grok"):
+def fig7(sweep="A_grok"):
     """Grokking check (Regime A with few training sequences), one column per weight decay, all architectures at the
     smallest learning rate. Top: excess KL to the true kernel on unseen contexts. Bottom: training loss; below the
     entropy rate of the chain (dashed) a model is fitting the sampled continuations of the training set."""
@@ -504,11 +504,11 @@ def fig6(sweep="A_grok"):
           Line2D([], [], color=OI["grey"], lw=0.8, ls=":", label="best from training set"),
           Line2D([], [], color=OI["black"], lw=0.8, ls="--", label="entropy rate of the chain")]
     fig.legend(handles=h, loc="outside lower center", ncol=6, columnspacing=1.0, handlelength=2.0, fontsize=6)
-    save(fig, "fig6_grokking")
+    save(fig, "fig7_grokking")
 
 
 # --------------------------------------------------------------------------- Figure 7 (head-budget diagnostic, Regime A)
-def fig7(sweep="A_heads", pe="rope", max_offset=7):
+def fig6(sweep="A_heads", pe="rope", max_offset=7):
     """One head, two lookups: mean attention by relative offset at the early-stopped step in the Regime A chain whose
     two parents both lie in the past. Bars: mean over seeds; whiskers: minimum and maximum over seeds."""
     import yaml
@@ -552,7 +552,7 @@ def fig7(sweep="A_heads", pe="rope", max_offset=7):
          Patch(fc=FAMILY["L1"]["color"], label="1-layer"), Patch(fc=FAMILY["loopL1"]["color"], label="looped L1, $K=2$ (one head)"),
          Patch(fc=FAMILY["L1"]["color"], alpha=0.45, label="second head")]
     fig.legend(handles=h, loc="outside lower center", ncol=4, columnspacing=1.2, handlelength=1.4, fontsize=6)
-    save(fig, "fig7_head_budget")
+    save(fig, "fig6_head_budget")
 
 
 FIGS = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6, "fig7": fig7}
