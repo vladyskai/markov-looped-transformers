@@ -689,6 +689,11 @@ def robust_numbers(N: Numbers, out: Path):
             N.put(f"{sweep}.max_abs_gap", g.gap_unrolled.abs().max(), fnum(g.gap_unrolled.abs().max()))
             N.put(f"{sweep}.n_gap_tests", len(g)); N.put(f"{sweep}.n_gap_sig", int((g.gap_unrolled_p < 0.01).sum()))
             N.put(f"{sweep}.n_gap_looped_worse", int((g.gap_unrolled > 0).sum()))
+            if g.group.nunique() > 1:
+                for grp, gg in g.groupby("group"):
+                    N.put(f"{sweep}.{grp}.max_abs_gap", gg.gap_unrolled.abs().max(), fnum(gg.gap_unrolled.abs().max()))
+                    N.put(f"{sweep}.{grp}.n_gap_tests", len(gg)); N.put(f"{sweep}.{grp}.n_gap_sig", int((gg.gap_unrolled_p < 0.01).sum()))
+                    N.put(f"{sweep}.{grp}.n_gap_looped_worse", int((gg.gap_unrolled > 0).sum()))
         gl = tab[(tab.sweep == sweep) & tab.arch.str.startswith("loop") & tab.vsL1_p_t.notna()]
         if len(gl):
             N.put(f"{sweep}.max_p_looped_vs_L1", gl.vsL1_p_t.max(), sci(gl.vsL1_p_t.max()))
@@ -724,6 +729,26 @@ def robust_numbers(N: Numbers, out: Path):
             "Model & " + " & ".join(robust_header(s, g) for s, g in cols) + r" \\", r"\midrule"]
     (out / "tables").mkdir(exist_ok=True)
     (out / "tables" / "robust.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+
+
+def robust_derived(N: Numbers):
+    """Derived quantities of the robustness sweeps (needs robust_numbers)."""
+    R = N.raw
+    if "B_nope_diag.L4__H4.kl" in R:
+        c = cfg("B_nope_diag")
+        diag = {a["name"]: a for a in c["axes"]["diag"]}
+        steps = diag["long"]["train"]["steps"]
+        N.put("B_nope_diag.long.steps", steps, integer(steps)); N.put("B_nope_diag.long.factor", steps // c["train"]["steps"])
+        N.put("B_nope_diag.H4.n_heads", diag["H4"]["model"]["n_heads"])
+    if "B_sparse_pe.L1__none.kl" in R:
+        if "floor.a02.freq.hi" in R:
+            d = R["B_sparse_pe.L1__none.kl"] - R["floor.a02.freq.hi"]
+            N.put("B_sparse_pe.L1__none.above_floor", d, fnum(d, 3))
+        for pe in ("learned", "none"):
+            frac = R[f"B_sparse_pe.L1__{pe}.kl"] / R["B_sparse_pe.oracle.ic_unigram"]
+            N.put(f"B_sparse_pe.L1__{pe}.frac_unigram", frac, f"{100 * frac:.0f}\\%")
+        r = R["B_sparse_pe.L1__learned.kl"] / max(R[f"B_sparse_pe.{a}__learned.kl"] for a in ("L2", "loopL1_K2", "loopL2_K2", "loopL3_K2"))
+        N.put("B_sparse_pe.learned.L1_over_depth2", r, f"{r:.0f}")
 
 
 def replication_numbers(N: Numbers):
@@ -908,6 +933,35 @@ def check_claims(N: Numbers):
         })
     if "B_sparse.L1__rope.kl" in R and "floor.a02.freq.lo" in R:
         claims["sparse prior: 1-layer RoPE model below the frequency-only floor"] = R["B_sparse.L1__rope.kl"] < R["floor.a02.freq.lo"]
+    if "B_sparse_pe.L1__none.kl" in R:
+        claims.update({
+            "sparse prior, NoPE: no 1-layer run escapes and every run is above the frequency-only floor":
+                R["B_sparse_pe.L1__none.esc_all"].startswith("0/") and R["B_sparse_pe.L1__none.klmin"] > R["floor.a02.freq.hi"],
+            "sparse prior, NoPE: 2-layer and looped models pass the 1-layer floor":
+                max(R[f"B_sparse_pe.{a}__none.klmax"] for a in ("L2", "loopL1_K2", "loopL2_K2", "loopL3_K2")) < R["floor.a02.freq.lo"],
+            "sparse prior, learned: every 1-layer run passes the escape threshold": same(R["B_sparse_pe.L1__learned.esc_all"]),
+            "sparse prior, learned: 1-layer is more than 20 times further from Bayes than depth 2": R["B_sparse_pe.learned.L1_over_depth2"] > 20,
+            "sparse prior, learned: no significant looped-unrolled difference": R["B_sparse_pe.learned.n_gap_sig"] == 0,
+            "sparse prior, NoPE: looped worse than unrolled in all three variants": R["B_sparse_pe.none.n_gap_looped_worse"] == R["B_sparse_pe.none.n_gap_tests"],
+            "sparse prior: all looped runs escape with every positional scheme": same(R["B_sparse_pe.loop.esc_all"]),
+        })
+    variations = [s for s in ("B_sparse", "B_T256_a10", "B_T256_a02", "B_heads", "B_sparse_pe", "B_nope_diag") if f"{s}.loop.esc_all" in R]
+    if variations:
+        claims["variations: every looped run escapes (all but post-LN)"] = all(same(R[f"{s}.loop.esc_all"]) for s in variations)
+    if "B_postln.loop.esc_all" in R:
+        n_esc, n_all = (int(x) for x in R["B_postln.loop.esc_all"].split("/"))
+        n_min = int(R["B_postln.loopL1_K2.lr_min.esc"].split("/")[1])
+        claims["post-LN: the only looped runs that do not escape are K=2 at the smallest learning rate"] = (
+            n_all - n_esc == n_min and R["B_postln.loopL1_K2.lr_min.esc"].startswith("0/"))
+    if "B_nope_diag.L4__H4.kl" in R:
+        claims.update({
+            "NoPE diagnostic: four heads keep the depth-4 gap (significant, looped worse)":
+                R["B_nope_diag.loopL1_K4__H4.gap"] > 0 and R["B_nope_diag.loopL1_K4__H4.gap_p"] < 0.01,
+            "NoPE diagnostic: after four times longer training the gap is smaller and not significant":
+                0 < R["B_nope_diag.loopL1_K4__long.gap"] < R["B_main.loopL1_K4__none.gap"] and R["B_nope_diag.loopL1_K4__long.gap_p"] > 0.05,
+            "NoPE diagnostic: longer training improves both models":
+                R["B_nope_diag.L4__long.kl"] < R["B_main.L4__none.kl"] and R["B_nope_diag.loopL1_K4__long.kl"] < R["B_main.loopL1_K4__none.kl"],
+        })
     if "Ah.V" in R:
         h1 = lambda a, pe="rope": f"A_heads.{a}__H1__{pe}"
         claims.update({
@@ -958,6 +1012,7 @@ def build(out: Path):
     table_main(tab, out)
     table_loop_extrap(e, out)
     robust_numbers(N, out)
+    robust_derived(N)
     replication_numbers(N)
     if have("R0_fig1"):
         regime0_numbers(N, out)

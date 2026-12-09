@@ -130,7 +130,8 @@ Without positional encodings the picture differs in one respect: at $K=2$ looped
 unrolled model is better by up to \res{B_main.none.max_abs_gap} nats
 (\res{B_main.none.n_gap_sig} of \res{B_main.none.n_gap_tests} comparisons significant). When positions must be
 inferred from the causal mask, having distinct parameters per layer helps, and weight tying costs accuracy at equal
-compute, though not at equal parameters (\Cref{fig:pareto}c, top).
+compute, though not at equal parameters (\Cref{fig:pareto}c, top). \Cref{sec:robust} examines this difference: more
+heads do not remove it, and longer training removes most of it.
 
 \paragraph{Optimisation stability.} We saw no gradient explosion or vanishing in looped models up to $K=6$ with
 pre-LayerNorm blocks, depth-scaled initialisation and gradient clipping: no run diverged, and the largest
@@ -195,6 +196,25 @@ information that no predictor based on frequencies has. It remains far from the 
 \res{B_sparse.loopL1_K2__rope.kl}. We kept the threshold as fixed in advance; by it, the $1$-layer model at
 $\alpha=\res{B.alpha_sparse}$ is not at the unigram solution, and what it computes instead we have not analysed.
 
+\paragraph{Sparse prior with other positional schemes.} We repeated the depth-$1$ against depth-$2$ comparison at
+$\alpha=\res{B.alpha_sparse}$ with learned positions and without positions. Without positions the main setting
+repeats: the $1$-layer model stays at the unigram solution (\res{B_sparse_pe.L1__none.esc_all} runs escape) at
+\res{B_sparse_pe.L1__none.kl}, which is \res{B_sparse_pe.L1__none.above_floor} nats above the floor of
+\Cref{cor:floor}, while the $2$-layer model (\res{B_sparse_pe.L2__none.kl}) and the looped blocks
+(\res{B_sparse_pe.loopL1_K2__none.kl} for L1) pass the floor and escape in every run. Here weight tying costs a
+little even at depth $2$: the looped model is worse than the $2$-layer model in all
+\res{B_sparse_pe.none.n_gap_tests} variants, by up to \res{B_sparse_pe.none.max_abs_gap}
+(\res{B_sparse_pe.none.n_gap_sig} significant at the $0.01$ level). With learned positions looped and unrolled
+models agree (\res{B_sparse_pe.loopL1_K2__learned.kl} against \res{B_sparse_pe.L2__learned.kl}; largest difference
+\res{B_sparse_pe.learned.max_abs_gap}, \res{B_sparse_pe.learned.n_gap_sig} of
+\res{B_sparse_pe.learned.n_gap_tests} significant), and the weaker form of the single-layer limitation seen with
+RoPE appears again: the $1$-layer model reaches \res{B_sparse_pe.L1__learned.kl}
+(\res{B_sparse_pe.L1__learned.frac_unigram} of the in-context unigram predictor), below the escape threshold in
+\res{B_sparse_pe.L1__learned.esc_all} runs, yet about \res{B_sparse_pe.learned.L1_over_depth2} times further from
+Bayes than any model of depth $2$. Under the sparse prior the statement that survives for all three positional
+schemes is therefore the comparative one, a large gap between depth $1$ and depth $2$ that looping closes, and not
+the absolute one that a $1$-layer model stays at the unigram solution.
+
 \paragraph{Longer sequences.} At $T=\res{B.Tlong}$ the picture of the main setting repeats (\Cref{tab:robust}): the
 $1$-layer model stays at the unigram solution (\res{B_T256_a10.L1.esc_all} runs escape, excess KL
 \res{B_T256_a10.L1__rope.kl} against \res{B_T256_a10.oracle.ic_unigram} for the in-context unigram predictor), all
@@ -202,3 +222,16 @@ $1$-layer model stays at the unigram solution (\res{B_T256_a10.L1.esc_all} runs 
 \res{B_T256_a10.loopL1_K2__rope.kl} against \res{B_T256_a10.L2__rope.kl} for the $2$-layer model (largest paired
 difference at equal depth \res{B_T256_a10.max_abs_gap}, \res{B_T256_a10.n_gap_sig} of
 \res{B_T256_a10.n_gap_tests} significant).
+
+\paragraph{The gap without positions at depth $4$.} In \Cref{sec:efficiency} the looped block without positional
+encodings was worse than the unrolled model at depth $4$ (\res{B_main.loopL1_K4__none.kl} against
+\res{B_main.L4__none.kl}). We tested two explanations on this pair. More heads do not remove the difference: with
+$H=\res{B_nope_diag.H4.n_heads}$ both models improve, to \res{B_nope_diag.loopL1_K4__H4.kl} and
+\res{B_nope_diag.L4__H4.kl}, and the paired difference \res{B_nope_diag.loopL1_K4__H4.gap} remains significant
+($p=$ \res{B_nope_diag.loopL1_K4__H4.gap_p}). Training \res{B_nope_diag.long.factor} times longer
+(\res{B_nope_diag.long.steps} steps) reduces it: the looped block reaches \res{B_nope_diag.loopL1_K4__long.kl} and
+the unrolled model \res{B_nope_diag.L4__long.kl}, a difference of \res{B_nope_diag.loopL1_K4__long.gap} $\pm$
+\res{B_nope_diag.loopL1_K4__long.gap_sd} ($p=$ \res{B_nope_diag.loopL1_K4__long.gap_p}). Neither model has
+converged after \res{hp.steps} steps without positions, and most of the difference at that point is a difference in
+training speed. With \res{hp.n_seeds} seeds we cannot exclude a remaining difference of a few thousandths of a nat
+in favour of the unrolled model.

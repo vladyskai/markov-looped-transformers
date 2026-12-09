@@ -14,7 +14,8 @@ configurations). Attention scores and causal ablations show that looped and unro
 previous-token $\to$ induction composition, but the looped block realises it by \emph{re-using heads in different
 roles at successive iterations}; an explicit two-pass construction shows why weight tying does not obstruct the
 circuit. The equivalence has limits: trained loops are calibrated to their training depth and degrade when run
-for more or fewer iterations, and without positional encodings unrolled models are better at equal compute. On
+for more or fewer iterations, and without positional encodings unrolled models are ahead after the same number of
+training steps. On
 the fixed binary chain of \citet{makkuva2025attention} the single-layer unigram solution appears only in the
 weight-tied, normalisation-free setting covered by their theory, where looped and $2$-layer models leave it
 sooner. On a fixed higher-order chain a single layer suffices if it has one head per parent; with one head it
@@ -77,9 +78,11 @@ are generated from logged results by a script, and training is bitwise reproduci
   configuration beats the $1$-layer model in every seed, and with positional encodings every looped run escapes
   the unigram solution (\res{B_main.loop_pe.esc_all} runs). At equal depth the looped and the unrolled model differ
   by at most \res{B_main.rope.max_abs_gap} nats (RoPE) and \res{B_main.learned.max_abs_gap} nats (learned
-  positions), at one $K$-th of the parameters and identical compute. The result is robust to the prior
-  ($\alpha=\res{B.alpha_sparse}$), the sequence length ($T=\res{B.Tlong}$), the number of heads and the placement
-  of LayerNorm (\Cref{sec:robust}).
+  positions), at one $K$-th of the parameters and identical compute. The agreement of looped and unrolled models
+  holds under a sparse prior ($\alpha=\res{B.alpha_sparse}$), for longer sequences ($T=\res{B.Tlong}$), with one or
+  four heads and with post-LayerNorm blocks (\Cref{sec:robust}); the exceptions we found are a post-LayerNorm
+  looped block that has not escaped at the smallest learning rate, and a $1$-layer model that is less limited
+  under the sparse prior.
 \item \textbf{The same circuit, implemented by role switching} (\Cref{sec:mech}). In both model families a
   previous-token head at the first block application feeds an induction head at the second; removing either
   raises the excess KL above that of the unigram predictor, and the induction pattern disappears when only the
@@ -89,7 +92,8 @@ are generated from logged results by a script, and training is bitwise reproduci
   records that the first pass has happened.
 \item \textbf{Where looped and unrolled models differ} (\Cref{sec:efficiency,sec:extrap,sec:robust}). Looped models are
   calibrated to their training depth, they do not behave as fixed-point iterations; without positional encodings
-  unrolled models are better at equal compute at depths $3$ and $4$; and a single head suffices for the looped
+  unrolled models are better at equal compute at depths $3$ and $4$, a difference that more heads do not remove and
+  that longer training largely does at depth $4$; and a single head suffices for the looped
   block only because of role switching, which we test directly.
 \item \textbf{A replication with its boundary conditions} (\Cref{sec:regime0,sec:regimea}). On the binary chain of
   \citet{makkuva2025attention} we reproduce the single-layer unigram solution exactly where their analysis places

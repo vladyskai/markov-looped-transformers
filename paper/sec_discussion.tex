@@ -11,7 +11,8 @@ plateau at the unigram solution that exists only with tied embeddings and withou
 tied or not, shortens it. On the fixed higher-order chain it is a \emph{budget of lookups}: one layer can fetch as
 many past tokens as it has heads, and a one-head block applied twice fetches two (\Cref{sec:regimea}). In none of
 these cases does the remedy require a second set of weights. With respect to the
-questions of \Cref{sec:intro}: (Q1) yes, in every run with positional encodings; (Q2) at equal depth the loss gap
+questions of \Cref{sec:intro}: (Q1) yes, in every run with positional encodings in the main setting, and in every variation of
+\Cref{sec:robust} except one post-LayerNorm configuration at the smallest learning rate; (Q2) at equal depth the loss gap
 is below $10^{-3}$ nats with positional encodings, at $1/K$ of the parameters and equal compute; (Q3) the circuit
 is the same composition of a previous-token and an induction head, implemented by re-using heads in different
 roles; (Q4) looped and unrolled models extrapolate alike in length, and looped models do not extrapolate in the
@@ -24,7 +25,8 @@ that changes between iterations (\Cref{prop:loop}, \Cref{sec:mech}). The single-
 (\Cref{sec:robust,sec:regimea}) are the direct test of this: one head serves as previous-token and induction head
 in Regime B, and reads two different lags at its two iterations in Regime A. What tying does cost is flexibility that the task does not
 reward when positions are available, and does reward when they are not: without positional encodings the
-unrolled model is better at depths $3$ and $4$.
+unrolled model is better at depths $3$ and $4$ after the same number of steps. Most of that difference at depth $4$
+disappears with longer training (\Cref{sec:robust}), so it is mainly a cost in training speed.
 
 \paragraph{Implications for recurrent-depth language models.} Our results support using recurrence in depth as a
 way to buy multi-hop computation without parameters: an induction circuit, the basic unit of in-context learning,
