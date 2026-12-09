@@ -18,3 +18,4 @@
 0.01  significance level fixed in the directive (p < 0.01)
 0.02  initialisation standard deviation (verified against src/models/transformer.py by the audit)
 5080  GPU model name (RTX 5080)
+95  confidence level of the Wilson intervals in Figure 2f (make_figures.wilson, z = 1.96)

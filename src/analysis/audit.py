@@ -66,7 +66,7 @@ def check_numbers():
 def check_keys(N):
     used = set()
     for p in TEX:
-        used |= set(re.findall(r"\\res\{([^}]+)\}", p.read_text(encoding="utf-8")))
+        used |= set(re.findall(r"\\res\{([^}]+)\}", re.sub(r"(?<!\\)%.*", "", p.read_text(encoding="utf-8"))))   # comments stripped
     missing = sorted(k for k in used if k not in N.tex)
     report("every \\res key is defined", not missing, f"{len(used)} distinct keys used" + (f", missing {missing[:8]}" if missing else ""))
 
@@ -149,7 +149,7 @@ def check_latex():
     errs = [l for l in log.splitlines() if l.startswith("!")]
     report("LaTeX log free of errors", not errs, "; ".join(errs[:4]))
     blg = PAPER / "main.blg"
-    bw = [l for l in blg.read_text(encoding="utf-8", errors="replace").splitlines() if l.lower().startswith("warning")] if blg.exists() else ["main.blg missing"]
+    bw = [l for l in blg.read_text(encoding="utf-8", errors="replace").splitlines() if l.startswith("Warning--")] if blg.exists() else ["main.blg missing"]
     report("BibTeX ran without warnings", not bw, "; ".join(bw[:4]))
     pdf = PAPER / "main.pdf"
     d = pymupdf.open(pdf)

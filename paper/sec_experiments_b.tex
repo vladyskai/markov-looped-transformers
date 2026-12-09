@@ -136,3 +136,34 @@ compute, though not at equal parameters (\Cref{fig:pareto}c, top).
 pre-LayerNorm blocks, depth-scaled initialisation and gradient clipping: no run diverged, and the largest
 pre-clipping gradient norm, averaged over an evaluation interval, was \res{B_main.max_grad_norm_loop} for looped and
 \res{B_main.max_grad_norm_unrolled} for unrolled models.
+
+% ============================================================================ Robustness
+\subsection{Robustness: heads, normalisation, prior and length}
+\label{sec:robust}
+
+\begin{table}[t]
+  \centering
+  \caption{Variations of the main setting (RoPE): excess KL to the Bayes predictor in units of $10^{-3}$ nats per
+  token, mean $\pm$ standard deviation over \res{hp.n_seeds} seeds at the selected learning rate. Each column changes
+  what its header names and nothing else; ``--'' marks a configuration that was not run.}
+  \label{tab:robust}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \input{tables/robust}
+\end{table}
+
+\paragraph{One head suffices.} If a weight-tied block had to divide its heads between the two roles of the
+circuit, a block with a single head should fail. It does not (\Cref{tab:robust}). With $H=1$ the looped block with
+$K=2$ escapes the unigram solution in \res{B_heads.loopL1_K2__H1.esc_all} runs and reaches
+\res{B_heads.loopL1_K2__H1.kl}, against \res{B_heads.L2__H1.kl} for the one-head $2$-layer model (paired difference
+\res{B_heads.loopL1_K2__H1.gap}, $p=$ \res{B_heads.loopL1_K2__H1.gap_p}) and \res{B_heads.L1__H1.kl} for the
+one-head $1$-layer model, which stays at the unigram solution in all \res{B_heads.L1__H1.esc_all} runs. The single
+head has previous-token score \res{mech.B_heads.loopL1_K2__H1.site1.prev} at iteration $1$ and
+\res{mech.B_heads.loopL1_K2__H1.site2.prev} at iteration $2$, where its induction score is
+\res{mech.B_heads.loopL1_K2__H1.site2.ind}: one set of query--key weights performs both lookups. The dependence
+between them is as in the two-head models. Replacing the attention pattern of the first iteration by uniform
+attention lowers the induction score of the second to
+\res{mech.B_heads.loopL1_K2__H1.induction_score_I_without_P} (uniform attention:
+\res{mech.chance_induction}) and raises the excess KL to \res{mech.B_heads.loopL1_K2__H1.kl_without_P_pattern}.
+Four heads improve every model a little (\res{B_heads.loopL1_K2__H4.kl} looped, \res{B_heads.L2__H4.kl} unrolled)
+and leave the comparison unchanged.

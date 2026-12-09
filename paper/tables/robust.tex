@@ -1,13 +1,13 @@
-\begin{tabular}{lrr}
+\begin{tabular}{lrrr}
 \toprule
-Model & \shortstack{main} & \shortstack{$H{=}1$} \\
+Model & \shortstack{main} & \shortstack{$H{=}1$} & \shortstack{$H{=}4$} \\
 \midrule
-In-context unigram & $127.1$ & $127.1$ \\
+In-context unigram & $127.1$ & $127.1$ & $127.1$ \\
 \addlinespace[2pt]
-1-layer & $96.2\pm1.9$ & $114.7\pm0.6$ \\
-Unrolled, $L=2$ & $4.6\pm0.6$ & -- \\
-Looped L1, $K=2$ & $4.9\pm0.5$ & -- \\
-Unrolled, $L=4$ & $3.6\pm0.3$ & -- \\
-Looped L1, $K=4$ & $4.2\pm0.7$ & -- \\
+1-layer & $96.2\pm1.9$ & $114.7\pm0.6$ & $90.7\pm3.3$ \\
+Unrolled, $L=2$ & $4.6\pm0.6$ & $6.4\pm0.9$ & $4.0\pm0.5$ \\
+Looped L1, $K=2$ & $4.9\pm0.5$ & $7.3\pm0.7$ & $4.2\pm0.5$ \\
+Unrolled, $L=4$ & $3.6\pm0.3$ & -- & -- \\
+Looped L1, $K=4$ & $4.2\pm0.7$ & $5.4\pm0.5$ & $3.9\pm0.5$ \\
 \bottomrule
 \end{tabular}

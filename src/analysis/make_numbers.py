@@ -850,6 +850,16 @@ def check_claims(N: Numbers):
             "Regime A: the lookup happens at the first application of the looped block":
                 R["A_V16.loopL1_K2__rope.lag.site1.kl_zero.minhead"] > R["A_V16.loopL1_K2__rope.lag.site2.kl_zero"],
         })
+    if "mech.B_heads.loopL1_K2__H1.site1.prev" in R:
+        m1 = "mech.B_heads.loopL1_K2__H1"
+        claims.update({
+            "one head (Regime B): every looped run escapes": same(R["B_heads.loopL1_K2__H1.esc_all"]) and same(R["B_heads.loop.esc_all"]),
+            "one head (Regime B): no 1-layer run escapes": R["B_heads.L1.esc_all"].startswith("0/"),
+            "one head (Regime B): the head is a previous-token head at iteration 1 and an induction head at iteration 2":
+                R[f"{m1}.site1.prev"] > 0.5 > R[f"{m1}.site2.prev"] and R[f"{m1}.site2.ind"] > 0.5 > R[f"{m1}.induction_score_I_without_P"],
+            "one head (Regime B): four heads improve looped and unrolled models":
+                R["B_heads.loopL1_K2__H4.kl"] < R["B_heads.loopL1_K2__H1.kl"] and R["B_heads.L2__H4.kl"] < R["B_heads.L2__H1.kl"],
+        })
     if "Ah.V" in R:
         h1 = lambda a, pe="rope": f"A_heads.{a}__H1__{pe}"
         claims.update({
