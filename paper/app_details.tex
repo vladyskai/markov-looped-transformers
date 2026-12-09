@@ -84,8 +84,8 @@ CUDA backward pass of embedding and gather operations accumulates gradients in a
 retraining a configuration changed its final metrics in the fifth decimal place. All results in this paper come from
 runs with deterministic algorithms enabled, for which a rerun reproduces every metric exactly. We keep the first
 run as a replication: over its \res{repl.n_runs} runs the excess KL differs from the deterministic run by a median of
-\res{repl.median_abs_diff} nats and at most \res{repl.max_abs_diff} nats (\res{repl.pe.max_abs_diff} for models with
-positional encodings; the largest differences occur in NoPE runs that are still improving when training stops), the
+\res{repl.median_abs_diff} nats, by less than \res{repl.q99_abs_diff} nats in all but one percent of the runs, and by
+at most \res{repl.max_abs_diff} nats (one unrolled depth-$4$ run with learned positions at the smallest learning rate), the
 means over seeds of every (architecture, learning rate) configuration differ by at most
 \res{repl.max_abs_diff_config_mean}, and \res{repl.n_escape_flips} runs change their escaped status. Exact
 reproducibility of the final code was checked on Regime A: \res{repl.A_V16.n_jobs} configurations

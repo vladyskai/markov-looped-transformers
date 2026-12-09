@@ -63,6 +63,6 @@ and the selected learning rate is often the smallest of the grid.
 scripts in the code release, and the build fails if a qualitative statement encoded there stops holding. Training
 is bitwise deterministic: re-running a configuration reproduces its metrics exactly. An earlier, not bitwise
 deterministic run of the complete main sweep (\res{repl.n_runs} runs) serves as an independent replication; its
-per-run excess KL differs from the reported one by at most \res{repl.pe.max_abs_diff} nats for models with
-positional encodings (\res{repl.max_abs_diff} overall, median \res{repl.median_abs_diff}), and no run changes its
+per-run excess KL differs from the reported one by at most \res{repl.max_abs_diff} nats (median
+\res{repl.median_abs_diff}), and no run changes its
 escaped/not-escaped status (\Cref{app:details}).
