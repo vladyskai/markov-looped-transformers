@@ -461,7 +461,9 @@ def regime_a_numbers(N: Numbers, sweep: str, tag: str):
         for _, g in cur.groupby("seed"):
             below = g[g["test/kl_kernel/all"] < thr].step
             first.append(int(below.min()) if len(below) else np.inf)
-    N.put(f"{tag}.pe.lr_mid.step_below_max", max(first), integer(max(first)))
+    N.put(f"{tag}.pe.lr_mid.n_below", f"{int(np.isfinite(first).sum())}/{len(first)}")
+    if np.isfinite(first).all():
+        N.put(f"{tag}.pe.lr_mid.step_below_max", max(first), integer(max(first)))
     gm = r[(r.pos_enc != "none") & np.isclose(r.lr, lr_mid)]
     N.put(f"{tag}.pe.lr_mid.es_step_min", int(gm.es_step.min()), integer(gm.es_step.min()))
     N.put(f"{tag}.pe.lr_mid.es_step_max", int(gm.es_step.max()), integer(gm.es_step.max()))
@@ -487,31 +489,40 @@ def lag_numbers(N: Numbers, sweep: str):
     if "lag.read" not in N.tex:
         from .lag_profile import N_ATTN
         N.put("lag.read", f"{LAG_READ:g}"); N.put("lag.n_attn", N_ATTN)
-    names = [("far", far)] + ([("near", near)] if near > 0 else [])   # offset 0 is the current token: no lookup needed
+    # offsets that matter: the two parents and, when both lie in the past, the difference of their lags. A head that
+    # attends (far - near) positions back implements a relay: the position `near` back then also carries the far parent.
+    names = [("far", far)] + ([("near", near), ("relay", far - near)] if near > 0 else [])
+    if near > 0:
+        N.put(f"{sweep}.lag.relay_offset", far - near)
     for job, g in df.groupby("job"):
         k = f"{sweep}.{job}.lag"
-        w = g[g.offset.isin([near, far])].pivot_table(index=["seed", "site", "head"], columns="offset", values="attention")
-        n_seeds = w.index.get_level_values("seed").nunique()
+        w = g.pivot_table(index=["seed", "site", "head"], columns="offset", values="attention")
+        seeds = sorted(g.seed.unique())
+        count = lambda idx: f"{len(set(idx.get_level_values('seed')))}/{len(seeds)}"
         for name, off in names:
             by_site = w[off].groupby(["seed", "site"])
             for site, v in by_site.max().groupby("site").mean().items():       # the head of the site that attends most
                 N.put(f"{k}.site{site + 1}.{name}", v, fnum(v, 2))
             for site, v in by_site.min().groupby("site").mean().items():       # ... and the one that attends least
                 N.put(f"{k}.site{site + 1}.{name}.minhead", v, fnum(v, 2))
-            N.put(f"{k}.{name}.n_read", f"{int((w[off].groupby('seed').max() > LAG_READ).sum())}/{n_seeds}")
-        if len(names) == 2:
-            reads = w[w.max(axis=1) > LAG_READ].idxmax(axis=1).rename("parent").reset_index()   # (seed, site, head) -> offset read
-            both = reads.groupby("seed").parent.nunique().reindex(sorted(g.seed.unique()), fill_value=0) == 2
-            N.put(f"{k}.n_both", f"{int(both.sum())}/{n_seeds}")
-            # one head, several block applications: does the same head read a different parent at different applications?
-            sw = reads.groupby(["seed", "head"]).parent.nunique().groupby("seed").max().reindex(sorted(g.seed.unique()), fill_value=0) == 2
-            N.put(f"{k}.n_switch", f"{int(sw.sum())}/{n_seeds}")
-            # per seed: which parent is read first (smallest site at which a head reads it)
-            first = reads.groupby(["seed", "parent"]).site.min().unstack("parent")
-            if far in first and near in first:
-                ok = first.dropna()
-                N.put(f"{k}.n_far_first", f"{int((ok[far] < ok[near]).sum())}/{len(ok)}")
-                N.put(f"{k}.n_same_site", f"{int((ok[far] == ok[near]).sum())}/{len(ok)}")
+        # which offset each head reads (its largest attention weight, if above the threshold), per block application
+        peak = w.idxmax(axis=1)[w.max(axis=1) > LAG_READ]
+        for name, off in names:
+            N.put(f"{k}.n_{name}", count(peak[peak == off].index))                                  # seeds with such a head
+            for site in sorted(g.site.unique()):
+                at = peak[(peak == off) & (peak.index.get_level_values("site") == site)]
+                N.put(f"{k}.site{site + 1}.n_{name}", count(at.index))
+        if near > 0:
+            # the same head reading different offsets at different block applications (role switching in time)
+            n_roles = peak.groupby(["seed", "head"]).nunique()
+            N.put(f"{k}.n_switch", count(n_roles[n_roles > 1].index))
+            # circuits: "parallel" = both parents read directly at one block application; "relay" = a relay offset at
+            # one application and a parent at another
+            par = [s_ for s_ in seeds if any({near, far} <= set(peak.xs(s_, level="seed").xs(site, level="site"))
+                                             for site in set(peak.xs(s_, level="seed").index.get_level_values("site")))] if len(peak) else []
+            rel = [s_ for s_ in seeds if s_ in peak.index.get_level_values("seed") and far - near in set(peak.xs(s_, level="seed"))
+                   and ({near, far} & set(peak.xs(s_, level="seed")))]
+            N.put(f"{k}.n_parallel", f"{len(par)}/{len(seeds)}"); N.put(f"{k}.n_relay_circuit", f"{len(rel)}/{len(seeds)}")
         a = ab[ab.job == job]
         N.put(f"{k}.baseline_kl", a.groupby("seed").baseline_kl.first().mean(), fnum(a.groupby("seed").baseline_kl.first().mean(), 3))
         for site, gg in a.groupby("site"):
@@ -548,6 +559,32 @@ def table_regime_a(out: Path, sweeps=("A_V16", "A_V32"), pes=PES):
             "".join(rf"\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(pes))),
             " & Model & " + " & ".join("ES & end" for _ in pes) + r" \\", r"\midrule"]
     (out / "tables" / "regime_a.tex").write_text("\n".join(head + rows[:-1] + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
+
+
+def table_regime_a_heads(out: Path, sweep="A_heads"):
+    """Head-budget diagnostic (both parents in the past): early-stopped excess KL to the true kernel (x 1e-3, test set)
+    for H = 1 and H = 2 heads and two positional schemes."""
+    runs, best = load("runs"), load("best_es")
+    b = best[best.sweep == sweep]
+    archs = list(dict.fromkeys(j.split("__")[0] for j in b.job))
+    archs = [a for a in archs if not a.startswith("loop")] + [a for a in archs if a.startswith("loop")]
+    cols = [(pe, h) for pe in ("rope", "learned") for h in ("H1", "H2")]
+    rows = []
+    for a in archs:
+        cells = [arch_tex(a)]
+        for pe, h in cols:
+            bb = b[b.job == f"{a}__{h}__{pe}"]
+            g = runs[(runs.sweep == sweep) & (runs.job == bb.job.iloc[0]) & np.isclose(runs.lr, bb.lr.iloc[0])]
+            cells.append(f"${1e3 * g.es_kl.mean():.0f}\\pm{1e3 * g.es_kl.std():.0f}$")
+        rows.append(" & ".join(cells) + r" \\")
+        if a == "L1":
+            rows.append(r"\addlinespace[2pt]")
+    names = {"rope": "RoPE", "learned": "Learned PE"}
+    head = [r"\begin{tabular}{lrrrr}", r"\toprule",
+            " & " + " & ".join(rf"\multicolumn{{2}}{{c}}{{{names[pe]}}}" for pe in ("rope", "learned")) + r" \\",
+            r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
+            "Model & " + " & ".join(f"$H={h[1:]}$" for _, h in cols) + r" \\", r"\midrule"]
+    (out / "tables" / "regime_a_heads.tex").write_text("\n".join(head + rows + [r"\bottomrule", r"\end{tabular}"]) + "\n", encoding="utf-8")
 
 
 def grok_numbers(N: Numbers, sweep="A_grok"):
@@ -640,7 +677,7 @@ def robust_numbers(N: Numbers, out: Path):
         l1 = r[r.arch == "L1"]
         if len(l1):
             N.put(f"{sweep}.L1.esc_all", f"{int(l1.escaped.sum())}/{len(l1)}")
-    cols = [(s, g) for s, g in ROBUST if have(s)]
+    cols = [(s, g) for s, g in ROBUST if have(s) and ((tab.sweep == s) & (tab.group == g)).any()]
     o = load("oracles")
     rows = []
     ref = ["In-context unigram"]
@@ -813,6 +850,24 @@ def check_claims(N: Numbers):
             "Regime A: the lookup happens at the first application of the looped block":
                 R["A_V16.loopL1_K2__rope.lag.site1.kl_zero.minhead"] > R["A_V16.loopL1_K2__rope.lag.site2.kl_zero"],
         })
+    if "Ah.V" in R:
+        h1 = lambda a, pe="rope": f"A_heads.{a}__H1__{pe}"
+        claims.update({
+            "head diagnostic: the one-head 1-layer RoPE model stays at the one-parent level": R[h1("L1") + ".es.all"] > R["Ah.threshold"],
+            "head diagnostic: its head reads the nearer parent only": same(R[h1("L1") + ".lag.n_near"]) and R[h1("L1") + ".lag.n_far"].startswith("0/"),
+            "head diagnostic: two heads in one layer read one parent each": same(R["A_heads.L1__H2__rope.lag.n_parallel"]),
+            "head diagnostic: the one-head looped model beats the 1-layer model in every seed": R[h1("loopL1_K2") + ".es.n_worse_than_L1"].startswith("0/"),
+            "head diagnostic: the one-head looped model is no worse than two layers": R[h1("loopL1_K2") + ".es.all"] <= R[h1("L2") + ".es.all"],
+            "head diagnostic: relay offset at iteration 1, nearer parent at iteration 2, in every seed":
+                same(R[h1("loopL1_K2") + ".lag.site1.n_relay"]) and same(R[h1("loopL1_K2") + ".lag.site2.n_near"])
+                and R[h1("loopL1_K2") + ".lag.n_far"].startswith("0/"),
+            "head diagnostic: L3 uses the opposite order in every seed":
+                same(R[h1("loopL3_K2") + ".lag.site1.n_near"]) and same(R[h1("loopL3_K2") + ".lag.site2.n_relay"]),
+            "head diagnostic: removing the head at either iteration is worse than unigram":
+                min(R[h1("loopL1_K2") + ".lag.site1.kl_zero.minhead"], R[h1("loopL1_K2") + ".lag.site2.kl_zero.minhead"]) > R["Ah.oracle.unigram.unseen"],
+            "head diagnostic: with learned positions a second pass does not help the one-head model":
+                R[h1("loopL1_K2", "learned") + ".es.all"] >= R[h1("L1", "learned") + ".es.all"],
+        })
     if "R0_long.esc_all" in R:
         med = lambda a, i: R[f"R0_long.{a}__simple__tied.lr{i}.esc_step_median"]
         claims.update({
@@ -855,6 +910,8 @@ def build(out: Path):
             lag_numbers(N, sweep)
     if have("A_V16") and es_ready:
         table_regime_a(out)
+    if have("A_heads") and es_ready and (load("best_es").sweep == "A_heads").any():
+        table_regime_a_heads(out)
     if have("A_grok"):
         grok_numbers(N)
     compute_numbers(N, out)

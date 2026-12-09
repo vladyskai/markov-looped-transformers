@@ -62,7 +62,7 @@ them.
 
 \emph{Head-budget diagnostic.} In the chain above the nearer parent is the current token, so only one parent has
 to be fetched by attention. The diagnostic of \Cref{sec:regimea} uses a second chain with parents at lags
-$\res{Ah.lag1}$ and $\res{Ah.lag2}$ ($V=\res{Ah.V}$, a new kernel, \res{Ah.n_train} training sequences containing
+$\res{Ah.lag1}$ and $\res{Ah.lag2}$ ($V=\res{Ah.V}$, the same kernel, \res{Ah.n_train} training sequences containing
 \res{Ah.pct_ctx_seen}\% of the contexts), for which both parents lie in the past, and models with $H\in\{1,2\}$
 heads; everything else, including early stopping, is unchanged. Its reference predictors score
 \res{Ah.oracle.struct_bayes.unseen} (structured estimator), \res{Ah.oracle.lag1.unseen} (nearer parent only) and

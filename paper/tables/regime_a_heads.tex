@@ -1,0 +1,13 @@
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{RoPE} & \multicolumn{2}{c}{Learned PE} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & $H=1$ & $H=2$ & $H=1$ & $H=2$ \\
+\midrule
+1-layer & $826\pm24$ & $52\pm12$ & $117\pm1$ & $81\pm1$ \\
+\addlinespace[2pt]
+Unrolled, $L=2$ & $79\pm10$ & $82\pm15$ & $128\pm2$ & $108\pm2$ \\
+Looped L1, $K=2$ & $69\pm1$ & $76\pm9$ & $130\pm2$ & $113\pm3$ \\
+Looped L3, $K=2$ & $71\pm1$ & $78\pm6$ & $131\pm2$ & $118\pm6$ \\
+\bottomrule
+\end{tabular}

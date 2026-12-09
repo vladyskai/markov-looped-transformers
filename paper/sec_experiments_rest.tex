@@ -140,6 +140,51 @@ the end of training at the same learning rate its excess KL on unseen contexts i
 \res{A_V16.L1__rope.end.unseen} for the $1$-layer model. The second set of parameters of the unrolled model is
 used here for memorisation capacity, not for the rule.
 
+\begin{table}[t]
+  \centering
+  \caption{Head-budget diagnostic: the chain with parents at lags $\res{Ah.lag1}$ and $\res{Ah.lag2}$, models with
+  $H=1$ or $2$ heads. Early-stopped excess KL to the true kernel on the test set in units of $10^{-3}$ nats per
+  token (mean $\pm$ standard deviation over \res{Ah.n_seeds} seeds). The predictor that knows only the nearer parent
+  scores \res{Ah.oracle.lag1.all.milli}, the best predictor that can be built from the training set
+  \res{Ah.oracle.struct_bayes.all.milli}.}
+  \label{tab:heads}
+  \small
+  \input{tables/regime_a_heads}
+\end{table}
+
+\paragraph{A head budget, and how looping relaxes it.} The chain above needs a single lookup, so it cannot show
+whether a weight-tied block can serve several. We therefore moved the nearer parent into the past (lags
+$\res{Ah.lag1}$ and $\res{Ah.lag2}$; \Cref{app:details}), so that two tokens have to be fetched, at
+$\res{A_heads.lag.near_offset}$ and $\res{A_heads.lag.far_offset}$ positions before the current one, and gave the
+block one or two heads (\Cref{tab:heads}). With RoPE, a $1$-layer model with two heads uses one head per parent in
+\res{A_heads.L1__H2__rope.lag.n_parallel} seeds and reaches \res{A_heads.L1__H2__rope.es.all}. With one head it
+cannot: the head reads the nearer parent (\res{A_heads.L1__H1__rope.lag.site1.near} of its attention; the farther
+one gets \res{A_heads.L1__H1__rope.lag.site1.far}), and the excess KL of \res{A_heads.L1__H1__rope.es.all} is that
+of a predictor that knows this parent only (\res{Ah.oracle.lag1.all}). The same one-head block applied twice
+reaches \res{A_heads.loopL1_K2__H1__rope.es.all} (lower than the $1$-layer model in every seed, paired
+$p=$ \res{A_heads.loopL1_K2__H1__rope.es.p_vs_L1}), no worse than the one-head $2$-layer model with twice the
+parameters (\res{A_heads.L2__H1__rope.es.all}). The attention patterns show how. In
+\res{A_heads.loopL1_K2__H1__rope.lag.site1.n_relay} seeds the head attends $\res{A_heads.lag.relay_offset}$
+positions back at the first iteration (\res{A_heads.loopL1_K2__H1__rope.lag.site1.relay} of its attention) and
+$\res{A_heads.lag.near_offset}$ position back at the second (\res{A_heads.loopL1_K2__H1__rope.lag.site2.near}); it
+never attends to the farther parent directly (\res{A_heads.loopL1_K2__H1__rope.lag.n_far} seeds). This is the
+pattern of a relay: the first pass copies to every position the token $\res{A_heads.lag.relay_offset}$ places
+before it, and the second pass reads the position of the nearer parent, which then also carries the farther one.
+Removing the head at either iteration raises the excess KL above that of the unigram predictor
+(\res{A_heads.loopL1_K2__H1__rope.lag.site1.kl_zero} and \res{A_heads.loopL1_K2__H1__rope.lag.site2.kl_zero}
+against \res{Ah.oracle.unigram.unseen}). With step embeddings (L3) the same two lookups occur in the opposite order
+(\res{A_heads.loopL3_K2__H1__rope.lag.site1.n_near} and \res{A_heads.loopL3_K2__H1__rope.lag.site2.n_relay} seeds),
+and the unrolled one-head model builds the relay in \res{A_heads.L2__H1__rope.lag.n_relay_circuit} seeds. Two-pass
+models prefer the relay even when a second head is available (\res{A_heads.L2__H2__rope.lag.n_relay_circuit} seeds
+unrolled, \res{A_heads.loopL1_K2__H2__rope.lag.n_relay_circuit} looped). So here the number of heads does limit the
+$1$-layer model, and iterating the block removes the limit without adding heads or parameters: one head performs
+two different lookups with the same weights, selected by what the previous pass has written, and composes them.
+With learned absolute positions the one-head $1$-layer model finds a third solution, an uneven split of its
+attention between the two parents (\res{A_heads.L1__H1__learned.lag.site1.near} and
+\res{A_heads.L1__H1__learned.lag.site1.far}), from which the ordered pair can in principle still be decoded; it
+reaches \res{A_heads.L1__H1__learned.es.all}, and a second pass does not improve on it
+(\res{A_heads.loopL1_K2__H1__learned.es.all}).
+
 \paragraph{No delayed generalisation.} Memorisation followed by late generalisation (``grokking'',
 \citealp{power2022grokking}) would change the picture, so we looked for it under the conditions that favour it:
 only \res{grok.n_train} training sequences (\res{grok.pct_ctx_seen}\% of the contexts), \res{grok.steps} steps
