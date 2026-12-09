@@ -53,18 +53,18 @@ QUEUE = [
 
 # Hand-written assessment against the gates of the directive (not computed).
 MILESTONES = [
-    ("M0", "Environment, oracles, data verification", "Passed, re-check queued",
-     "60 statistical checks passed; the final repetition on an idle GPU is the last queue entry."),
+    ("M0", "Environment, oracles, data verification", "Passed",
+     "All 64 checks pass on an idle GPU, including the speed test."),
     ("M1", "Single-layer collapse reproduced", "Passed",
      "1-layer stays at the in-context unigram solution in 0/45 runs; 2 layers escape in every run."),
-    ("M2", "Looped sweeps, efficiency, extrapolation", "Two small sweeps left",
-     "Main sweep re-run with the final code and matching the first run; six of seven robustness sweeps analysed. Left: the T = 256 sparse-prior sweep and the V = 32 fixed-chain sweep."),
-    ("M3", "Mechanism and causal ablations", "Done, re-run queued",
-     "Role switching measured and ablated; one-head tests done in both regimes; analysis repeats after the main re-run."),
-    ("M4", "Figures from results only", "7 figures rendered",
-     "All figures render from results/; final re-render and visual check after the last sweep."),
-    ("M5", "Manuscript and audit", "Draft compiles",
-     "26-page draft with every number generated from results; the audit table below is re-run on each snapshot and must pass again after the last sweep."),
+    ("M2", "Looped sweeps, efficiency, extrapolation", "Passed",
+     "All 14 sweeps done with the final code. Looped blocks escape and match unrolled models with positions; the limits found are reported in the paper."),
+    ("M3", "Mechanism and causal ablations", "Passed",
+     "Role switching measured and ablated; one-head tests done in both regimes."),
+    ("M4", "Figures from results only", "Passed",
+     "7 vector figures, regenerated identically from results and inspected."),
+    ("M5", "Manuscript and audit", "Passed",
+     "27-page paper; the single script run_all.sh completes and the audit passes 23 of 23 checks with a clean repository."),
 ]
 
 
