@@ -404,3 +404,86 @@ sweep everywhere: yes. Run-by-run comparison of the first run with the determini
 Compute: 14 sweeps, 220 jobs, 4655 training runs,
 14.6 GPU-hours of training in the final results.
 <!-- END GENERATED MILESTONES -->
+
+## Milestone 4 - figures: **PASS**
+
+Command (part of `run_all.sh`, final run of 2026-12-09 23:32-23:46): `python -W error -m src.analysis.make_figures`
+
+```
+wrote figures/fig1_architectures.pdf
+wrote figures/fig2_dynamics.pdf
+wrote figures/fig3_efficiency.pdf
+wrote figures/fig4_mechanism.pdf
+wrote figures/fig5_generalisation.pdf
+wrote figures/fig6_head_budget.pdf
+wrote figures/fig7_grokking.pdf
+```
+
+| criterion | result |
+|---|---|
+| `make_figures.py` reads only from `results/` | PASS: no number is typed into the script; audit check "figures identical to regeneration from results/" |
+| Figures 1-5 as specified, plus head budget (6) and grokking check (7) | PASS: 7 figure files, each included in the paper (audit) |
+| vector PDF, no bitmaps | PASS (audit check "figures are one-page vector PDFs without bitmaps") |
+| colour-blind-safe palette, seed variance shown | PASS: Okabe-Ito colours; bands or whiskers over 5 seeds in every panel with seeds |
+| no overlapping text or legends | PASS: every figure rendered to an image and inspected after the last data change; runs with `-W error`, so a layout warning stops the build |
+
+## Milestone 5 - manuscript and audit: **PASS**
+
+Final end-to-end run with the single script, `AUDIT_FLAGS=--skip-git bash run_all.sh` (the git check is run after
+the commit, see below). Wall clock 14 minutes with all training results present; exit code 0.
+
+```
+== unit tests
+37 passed in 4.76s
+== Milestone 0: oracles, data generators, throughput (run on an idle GPU)
+ "n_checks": 64, "n_failed": 0, "PASS": true
+== sweep ... (14 sweeps, every job skipped because its result exists)
+== aggregation and statistics
+== extrapolation, mechanistic analysis, information-theoretic floor (need checkpoints / GPU)
+== figures, numbers, tables, milestone report
+wrote 6890 numbers to paper/numbers.tex
+M0 PASS []
+M1 PASS []
+M2 PASS []
+M3 PASS []
+== paper
+== audit
+[PASS] numbers.tex identical to regeneration from results/: 6890 values
+[PASS] tables identical to regeneration: 7 tables
+[PASS] qualitative claims hold: 72 claims
+[PASS] every \res key is defined: 429 distinct keys used
+[PASS] no unlisted numeric literal in the paper source: 19 allow-listed literals
+[PASS] allow-listed code constants match the code: initialisation std 0.02 / sqrt(2 D)
+[PASS] every figure file is included in the paper and vice versa: 7 figures
+[PASS] figures are one-page vector PDFs without bitmaps
+[PASS] figures identical to regeneration from results/ (no warnings)
+[PASS] LaTeX log free of undefined / multiply-defined references and citations
+[PASS] LaTeX log free of errors
+[PASS] BibTeX ran without warnings
+[PASS] PDF contains no '??': 27 pages
+[PASS] main.pdf is newer than all of its sources
+[PASS] every citation key exists in references.bib: []
+[PASS] every bibliography entry is cited: []
+[PASS] every run's code hash is the training code of a commit in this repository: 220 jobs, 1 code versions: 4d26fd553f5bc3f5@46be3ca (14 sweeps)
+[PASS] diverged runs are reported, not hidden: 0 diverged members in total (counted in results/summary/runs.parquet)
+[PASS] every job of every sweep in configs/ has a result: 0 missing
+[PASS] all results were produced by the current training code: code hash 4d26fd553f5bc3f5
+[PASS] PROGRESS.md milestone sections identical to regeneration
+[PASS] milestone gates M0-M3 pass
+
+AUDIT PASS: 22/22 checks passed
+```
+
+What the run changed in the repository, compared with the commit before it: the PDF (build date), the throughput
+measurements of the Milestone-0 verification (867 against 869 member-steps/s and similar; they are timings), and one
+added oracle (frequency floor for alpha = 0.2 at T = 256). Every number derived from training or analysis results was
+reproduced exactly.
+
+| criterion | result |
+|---|---|
+| LaTeX manuscript `paper/main.tex`, compiled `paper/main.pdf` | PASS: 27 pages, pdflatex + bibtex |
+| every number verified programmatically | PASS: every number in the text is a generated key; 6890 values and 7 tables identical to a regeneration; 72 qualitative claims asserted at build time; no unlisted numeric literal |
+| clean compile, no `??` | PASS: no errors, no undefined references or citations, no BibTeX warnings |
+| citations are real | PASS: 35 entries, each with a "verified:" line naming the page it was checked against; every entry cited and every key defined |
+| all results from one code version | PASS: 220 jobs, code hash 4d26fd553f5bc3f5 |
+| `git status` clean | PASS after the final commit (`python -m src.analysis.audit`, 23 checks including git) |

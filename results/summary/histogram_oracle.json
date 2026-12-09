@@ -67,5 +67,28 @@
    "held_out_fraction_in_unseen_cells": 5.7220458984375e-06,
    "median_samples_per_cell": 385.0
   }
+ },
+ "alpha=0.2,T=256": {
+  "alpha": 0.2,
+  "T": 256,
+  "V": 3,
+  "n_train_sequences": 33554432,
+  "n_held_out_sequences": 4096,
+  "seconds": 58.00967800000217,
+  "bayes_ce_held_out": 0.4017012816579486,
+  "count": {
+   "excess_kl_in_sample": 0.1886914515605993,
+   "excess_kl_held_out": 0.18873095947133778,
+   "n_cells_occupied": 8487030,
+   "held_out_fraction_in_unseen_cells": 0.0,
+   "median_samples_per_cell": 312.0
+  },
+  "freq": {
+   "excess_kl_in_sample": 0.19934005653974074,
+   "excess_kl_held_out": 0.19911763431970264,
+   "n_cells_occupied": 7041829,
+   "held_out_fraction_in_unseen_cells": 0.0,
+   "median_samples_per_cell": 313.0
+  }
  }
 }

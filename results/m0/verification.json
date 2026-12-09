@@ -581,7 +581,7 @@
  "provenance": {
   "code_hash": "4d26fd553f5bc3f5",
   "git": {
-   "commit": "1daf286723526c68abbc2acf20053dbacdda1c97",
+   "commit": "46be3ca5197ee84660fcc6fd4fdb8dff1be47a34",
    "dirty": false
   },
   "torch": "2.11.0+cu128",
@@ -599,48 +599,48 @@
  "benchmark": {
   "gpu": {
    "L1": {
-    "ensemble_steps_per_s": 57.934531968943794,
-    "member_steps_per_s": 869.0179795341569,
-    "tokens_per_s": 7118995.288343813,
+    "ensemble_steps_per_s": 57.805108805886555,
+    "member_steps_per_s": 867.0766320882983,
+    "tokens_per_s": 7103091.77006734,
     "n_params": 50499,
     "flops_per_token": 131456,
     "peak_vram_mb": 953.6708984375
    },
    "L2": {
-    "ensemble_steps_per_s": 34.25148941511208,
-    "member_steps_per_s": 513.7723412266812,
-    "tokens_per_s": 4208823.019328972,
+    "ensemble_steps_per_s": 34.25956503681148,
+    "member_steps_per_s": 513.8934755521722,
+    "tokens_per_s": 4209815.351723394,
     "n_params": 100483,
     "flops_per_token": 262528,
     "peak_vram_mb": 1623.94775390625
    },
    "L4": {
-    "ensemble_steps_per_s": 17.95867532818715,
-    "member_steps_per_s": 269.38012992280727,
-    "tokens_per_s": 2206762.024327637,
+    "ensemble_steps_per_s": 17.9382773653023,
+    "member_steps_per_s": 269.0741604795345,
+    "tokens_per_s": 2204255.5226483466,
     "n_params": 200451,
     "flops_per_token": 524672,
     "peak_vram_mb": 2965.68701171875
    },
    "loop_L1_K2": {
-    "ensemble_steps_per_s": 34.910057727125846,
-    "member_steps_per_s": 523.6508659068877,
-    "tokens_per_s": 4289747.893509224,
+    "ensemble_steps_per_s": 34.85924325559672,
+    "member_steps_per_s": 522.8886488339508,
+    "tokens_per_s": 4283503.811247725,
     "n_params": 50499,
     "flops_per_token": 262528,
     "peak_vram_mb": 1614.9833984375
    },
    "loop_L1_K6": {
-    "ensemble_steps_per_s": 12.61184117701693,
-    "member_steps_per_s": 189.17761765525393,
-    "tokens_per_s": 1549743.0438318402,
+    "ensemble_steps_per_s": 12.607184973570108,
+    "member_steps_per_s": 189.10777460355163,
+    "tokens_per_s": 1549170.889552295,
     "n_params": 50499,
     "flops_per_token": 786816,
     "peak_vram_mb": 4262.6083984375
    }
   },
-  "cpu_L2_member_steps_per_s": 28.586728823968603,
-  "gpu_cpu_speedup_L2": 17.97240755982922,
+  "cpu_L2_member_steps_per_s": 28.4817431789755,
+  "gpu_cpu_speedup_L2": 18.04290812970729,
   "criterion": "speed-up > 5x and > 300 member-steps/s on the 2-layer ensemble",
   "pass": true
  },
@@ -651,7 +651,7 @@
   "criterion_1_frequencies_and_formulas": true,
   "criterion_2_bayes_beats_baselines": true,
   "criterion_3_throughput": true,
-  "seconds": 190.24205660820007,
+  "seconds": 192.14735221862793,
   "PASS": true
  }
 }
