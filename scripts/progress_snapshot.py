@@ -93,7 +93,9 @@ def sweep_rows(running: str = ""):
 
 
 def queue_rows():
-    log = (ROOT / "logs" / "q16.log").read_text(encoding="utf-8", errors="replace").splitlines()
+    # q17 continued the queue after the stop at 16:45 on 2026-12-09
+    logs = [p for p in (ROOT / "logs" / "q16.log", ROOT / "logs" / "q17.log") if p.exists()]
+    log = [l for p in logs for l in p.read_text(encoding="utf-8", errors="replace").splitlines()]
     started, ended, codes, cur = {}, {}, {}, None
     last_line_time = None
     for line in log:
@@ -120,7 +122,7 @@ def queue_rows():
             state = "Queued"
         end = ended.get(cmd) if cmd in codes else None
         if cmd in codes and end is None:  # last finished entry: use the log's modification time
-            end = time.strftime(fmt, time.localtime((ROOT / "logs" / "q16.log").stat().st_mtime))
+            end = time.strftime(fmt, time.localtime(logs[-1].stat().st_mtime))
         minutes = None
         if cmd in started:
             t1 = time.mktime(time.strptime(end, fmt)) if end else time.time()
