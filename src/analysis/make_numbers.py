@@ -909,6 +909,21 @@ def check_claims(N: Numbers):
             "Regime A: the lookup happens at the first application of the looped block":
                 R["A_V16.loopL1_K2__rope.lag.site1.kl_zero.minhead"] > R["A_V16.loopL1_K2__rope.lag.site2.kl_zero"],
         })
+    if "A32.V" in R:
+        claims.update({
+            "Regime A, V=32: every run with positions passes the lag-1 threshold": same(R["A32.pe.es_esc"]),
+            "Regime A, V=32: no NoPE run passes the lag-1 threshold": R["A32.none.es_esc"].startswith("0/"),
+            "Regime A, V=32: the 1-layer model is better in some but not all matched-lr comparisons":
+                0 < R["A32.pe.matched_lr.n_worse_than_L1"] < R["A32.pe.matched_lr.n"],
+            "Regime A, V=32: 2-layer and 1-layer RoPE models do not differ significantly": R["A_V32.L2__rope.es.p_vs_L1"] > 0.05,
+            "Regime A, V=32: looped K=2 not significantly different from the 1-layer model (RoPE)": R["A_V32.loopL1_K2__rope.es.p_vs_L1"] > 0.05,
+            "Regime A, V=32: looped K=2 within one standard deviation of 2 layers (RoPE)":
+                abs(R["A_V32.loopL1_K2__rope.es.all"] - R["A_V32.L2__rope.es.all"]) < R["A_V32.loopL1_K2__rope.es.all.sd"],
+            "Regime A, V=32: the 1-layer RoPE runs spread more than the 2-layer ones": R["A_V32.L1__rope.es.all.sd"] > 10 * R["A_V32.L2__rope.es.all.sd"],
+            "Regime A, V=32: most models with positions are early-stopped in the last tenth of training":
+                sum(R[k] >= 0.9 * R["A32.steps"] for k in R if k.startswith("A_V32.") and k.endswith(".es.step") and "__none" not in k)
+                > 0.5 * sum(1 for k in R if k.startswith("A_V32.") and k.endswith(".es.step") and "__none" not in k),
+        })
     if "mech.B_heads.loopL1_K2__H1.site1.prev" in R:
         m1 = "mech.B_heads.loopL1_K2__H1"
         claims.update({

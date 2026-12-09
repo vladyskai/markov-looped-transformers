@@ -136,7 +136,9 @@ Findings that qualify the headline, kept in the paper as they are:
   there in [[B_postln.L2.lr_min.esc]]. Not trained longer; slow or stuck is undecided.
 * Sparse prior: the 1-layer model passes the escape threshold fixed in advance ([[B_sparse.rope.threshold]]) in
   [[B_sparse.L1.esc_all]] runs with RoPE and [[B_sparse_pe.L1__learned.esc_all]] with learned positions, while
-  staying [[B_sparse_pe.learned.L1_over_depth2:.0f]] times (learned) further from Bayes than depth 2. The threshold
+  staying [[B_sparse_pe.learned.L1_over_depth2:.0f]] times (learned) further from Bayes than depth 2; at
+  T = [[B.Tlong]] with RoPE it passes in [[B_T256_a02.L1.esc_all]] runs and stays
+  [[B_T256_a02.L1_over_depth2:.0f]] times further. The threshold
   was not changed after the fact. Without positions no 1-layer run escapes ([[B_sparse_pe.L1__none.esc_all]]) and
   the model sits [[B_sparse_pe.L1__none.above_floor:.3f]] above the frequency floor ([[floor.a02.freq.lo]] to
   [[floor.a02.freq.hi]]).
@@ -161,6 +163,15 @@ looped configuration is worse ([[A16.pe.matched_lr.n_worse_than_L1]] of [[A16.pe
 [[A16.pe.matched_lr.seeds_worse_than_L1]] seeds). Regime A as specified therefore does not show a single-layer
 limitation; this is stated in the paper. Models with positions pass the one-parent level in [[A16.pe.es_esc]] runs,
 models without positions in [[A16.none.es_esc]].
+
+With V = [[A32.V]] (same [[A32.n_train]] training sequences, [[A32.pct_test_unseen:.1f]] % of test contexts unseen)
+models with positions pass the one-parent level in [[A32.pe.es_esc]] runs and models without positions in
+[[A32.none.es_esc]]; early-stopped excess KL with RoPE: 1 layer [[A_V32.L1__rope.es.all]] +-
+[[A_V32.L1__rope.es.all.sd]], 2 layers [[A_V32.L2__rope.es.all]], looped K = 2 [[A_V32.loopL1_K2__rope.es.all]]
+(one-parent predictor [[A32.oracle.lag1.all]]). The advantage of the 1-layer model does not repeat here (a deeper or
+looped model is worse in [[A32.pe.matched_lr.n_worse_than_L1]] of [[A32.pe.matched_lr.n]] matched comparisons;
+2 layers against 1 layer p = [[A_V32.L2__rope.es.p_vs_L1:.3f]]). Most models are still improving when training
+stops and single RoPE seeds are slow, so this sweep is less conclusive than V = [[A16.V]].
 
 ## Milestone 3 - mechanism and causal ablations: **[[gate:M3]]**
 

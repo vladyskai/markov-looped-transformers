@@ -54,7 +54,8 @@ induction role over both heads. (iv) \emph{Mechanistic analysis.} Role scores an
 identify the two-step composition but not the full algorithm; in particular we have not reverse-engineered how the
 read-out shrinks the empirical transition frequencies towards the prior, nor the weaker circuit of models without
 positional encodings. (v) \emph{Regime A.} On the fixed sparse-lag chain as first specified a single layer with
-positional encodings is the best model, so that chain says nothing about the single-layer limitation. The
+positional encodings is the best model for $V=\res{A16.V}$ and not significantly different from deeper models for
+$V=\res{A32.V}$, so that chain says nothing about the single-layer limitation. The
 head-budget diagnostic was designed after seeing this result; it is one chain with one kernel and one pair of lags.
 Because every model memorises the fixed training set, all Regime A numbers are early-stopped on a validation set,
 and the selected learning rate is often the smallest of the grid.

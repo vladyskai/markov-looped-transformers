@@ -157,7 +157,7 @@ each table (`gates()` in `src/analysis/progress_md.py`). Excess KL is KL(referen
 the final evaluation set (Regime B: reference = Bayes predictor; 4096 sequences), mean over
 5 seeds at the learning rate selected on a separate evaluation set, unless stated otherwise.*
 
-## Milestone 0, final repetition on an idle GPU: **FAIL**
+## Milestone 0, final repetition on an idle GPU: **PASS**
 
 Command: `python -m src.analysis.verify_m0` (numbers in `results/m0/verification.json`).
 
@@ -165,12 +165,12 @@ Command: `python -m src.analysis.verify_m0` (numbers in `results/m0/verification
 |---|---|
 | all statistical checks pass | PASS |
 | largest discrepancy below 1e-3 | PASS |
-| verification script reports PASS (includes the throughput criterion) | FAIL |
+| verification script reports PASS (includes the throughput criterion) | PASS |
 
-60 statistical checks, 0 failed, largest discrepancy 5.15e-04
+64 statistical checks, 0 failed, largest discrepancy 5.15e-04
 (tolerance 1e-3); Bayes beats each baseline in 12 paired tests, smallest t statistic
-108.4. Throughput: 197 member-steps/s for the 2-layer ensemble,
-9.2 times the CPU.
+108.4. Throughput: 514 member-steps/s for the 2-layer ensemble,
+18.0 times the CPU.
 
 ## Milestone 1 - single-layer collapse against two layers: **PASS**
 
@@ -299,7 +299,9 @@ Findings that qualify the headline, kept in the paper as they are:
   there in 5/5. Not trained longer; slow or stuck is undecided.
 * Sparse prior: the 1-layer model passes the escape threshold fixed in advance (0.1400) in
   11/15 runs with RoPE and 15/15 with learned positions, while
-  staying 31 times (learned) further from Bayes than depth 2. The threshold
+  staying 31 times (learned) further from Bayes than depth 2; at
+  T = 256 with RoPE it passes in 11/15 runs and stays
+  11 times further. The threshold
   was not changed after the fact. Without positions no 1-layer run escapes (0/15) and
   the model sits 0.015 above the frequency floor (0.1983 to
   0.2002).
@@ -324,6 +326,15 @@ looped configuration is worse (36 of 36 configurations,
 180/180 seeds). Regime A as specified therefore does not show a single-layer
 limitation; this is stated in the paper. Models with positions pass the one-parent level in 210/210 runs,
 models without positions in 0/105.
+
+With V = 32 (same 8192 training sequences, 56.6 % of test contexts unseen)
+models with positions pass the one-parent level in 150/150 runs and models without positions in
+0/75; early-stopped excess KL with RoPE: 1 layer 0.1545 +-
+0.0743, 2 layers 0.1161, looped K = 2 0.1251
+(one-parent predictor 0.9356). The advantage of the 1-layer model does not repeat here (a deeper or
+looped model is worse in 8 of 24 matched comparisons;
+2 layers against 1 layer p = 0.309). Most models are still improving when training
+stops and single RoPE seeds are slow, so this sweep is less conclusive than V = 16.
 
 ## Milestone 3 - mechanism and causal ablations: **PASS**
 
@@ -390,6 +401,6 @@ sweep everywhere: yes. Run-by-run comparison of the first run with the determini
 0. Exact re-run of a sweep with the final code (A_V16, 285 runs,
 8835 metrics): largest difference 0.
 
-Compute: 13 sweeps, 205 jobs, 4430 training runs,
-14.0 GPU-hours of training in the final results.
+Compute: 14 sweeps, 220 jobs, 4655 training runs,
+14.6 GPU-hours of training in the final results.
 <!-- END GENERATED MILESTONES -->

@@ -89,7 +89,8 @@ that finds the two parents has only $V^2=\res{A16.n_rules}$ conditional distribu
   early stopping, with the step and the learning rate selected on the validation set (mean $\pm$ standard deviation
   over \res{A16.n_seeds} seeds); ``end'': the same learning rate at the last training step. For $V=\res{A16.V}$ the
   best predictor that can be built from the training set reaches \res{A16.oracle.struct_bayes.all.milli} and the
-  lag-$1$ predictor \res{A16.oracle.lag1.all.milli}.}
+  lag-$1$ predictor \res{A16.oracle.lag1.all.milli}; for $V=\res{A32.V}$ these are
+  \res{A32.oracle.struct_bayes.all.milli} and \res{A32.oracle.lag1.all.milli}.}
   \label{tab:regimea}
   \small
   \input{tables/regime_a}
@@ -146,6 +147,25 @@ the end of training at the same learning rate its excess KL on unseen contexts i
 \res{A_V16.loopL1_K2__rope.end.unseen}, against \res{A_V16.L2__rope.end.unseen} for the $2$-layer model and
 \res{A_V16.L1__rope.end.unseen} for the $1$-layer model. The second set of parameters of the unrolled model is
 used here for memorisation capacity, not for the rule.
+
+\paragraph{A larger alphabet.} We repeated the comparison of depth $1$ and depth $2$ with $V=\res{A32.V}$ and the
+same \res{A32.n_train} training sequences (lower block of \Cref{tab:regimea}). There are now
+$V^2=\res{A32.n_rules}$ conditional distributions to estimate from the same amount of data, and
+\res{A32.pct_test_unseen}\% of the test positions have a context that never occurs in training. Two findings
+repeat. With positional encodings every model learns the rule (\res{A32.pe.es_esc} runs fall below half the excess
+KL of the lag-$1$ predictor, which is \res{A32.oracle.lag1.all}; the early-stopped values lie between
+\res{A32.pe.es_min} and \res{A32.pe.es_max}), and without them none does (\res{A32.none.es_esc}). The looped block
+with $K=2$ is again on par with the $2$-layer model (\res{A_V32.loopL1_K2__rope.es.all} against
+\res{A_V32.L2__rope.es.all} with RoPE). The advantage of the $1$-layer model does not repeat: a deeper or looped
+model is worse than the $1$-layer model in \res{A32.pe.matched_lr.n_worse_than_L1} of the
+\res{A32.pe.matched_lr.n} comparisons at the same positional scheme and learning rate, and with RoPE neither the
+$2$-layer model nor the looped block differs significantly from it ($p=\res{A_V32.L2__rope.es.p_vs_L1}$ and
+$p=\res{A_V32.loopL1_K2__rope.es.p_vs_L1}$). These runs are less conclusive than those with
+$V=\res{A16.V}$. Most models are still improving when training stops, so early stopping selects a step close to
+the last one, and with RoPE single seeds of the $1$-layer model and of two looped variants are much slower than the
+others, which is the source of the large standard deviations in \Cref{tab:regimea}. We read them as showing that at
+this size, too, a second layer or a second iteration is not needed to learn the rule; they do not show that it
+hurts.
 
 \begin{table}[t]
   \centering
