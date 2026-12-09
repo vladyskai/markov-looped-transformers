@@ -10,6 +10,8 @@
 # Training is bitwise deterministic for a fixed GPU model, driver and PyTorch build, so a rerun
 # reproduces every number in paper/numbers.tex exactly (python -m src.analysis.repro_check verifies
 # a sample of jobs). Requires: Python 3.11 with requirements.lock.txt installed, pdflatex + bibtex.
+# results/replication/ is a record and is not regenerated: it holds the first, not bitwise deterministic run of
+# the main sweep (kept for the replication comparison in the paper) and must stay in place.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -54,9 +56,10 @@ if ls results/B_main/*/ckpt.pt > /dev/null 2>&1; then
 fi
 $PY -m src.analysis.mech_summary > logs/mech_summary.txt
 
-echo "== figures, numbers, tables"
+echo "== figures, numbers, tables, milestone report"
 $PY -W error -m src.analysis.make_figures
 $PY -W error -m src.analysis.make_numbers
+$PY -m src.analysis.progress_md          # milestone sections of PROGRESS.md, with PASS/FAIL gates
 
 echo "== paper"
 ( cd paper && pdflatex -interaction=nonstopmode -halt-on-error main > build.stdout \
