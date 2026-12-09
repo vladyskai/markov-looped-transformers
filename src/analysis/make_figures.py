@@ -507,7 +507,55 @@ def fig6(sweep="A_grok"):
     save(fig, "fig6_grokking")
 
 
-FIGS = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6}
+# --------------------------------------------------------------------------- Figure 7 (head-budget diagnostic, Regime A)
+def fig7(sweep="A_heads", pe="rope", max_offset=7):
+    """One head, two lookups: mean attention by relative offset at the early-stopped step in the Regime A chain whose
+    two parents both lie in the past. Bars: mean over seeds; whiskers: minimum and maximum over seeds."""
+    import yaml
+    from matplotlib.patches import Patch
+    cfg = yaml.safe_load((ROOT / "configs" / f"{sweep}.yaml").read_text(encoding="utf-8"))
+    parents = sorted(int(l) - 1 for l in cfg["task"]["lags"])      # input position i predicts x_{i+1}
+    d = pd.read_parquet(RES / "mech" / f"lag_{sweep}.parquet")
+    runs, best = pd.read_parquet(RES / "summary" / "runs.parquet"), pd.read_parquet(RES / "summary" / "best_es.parquet")
+
+    def es_kl(job):
+        lr = float(best[(best.sweep == sweep) & (best.job == job)].lr.iloc[0])
+        return runs[(runs.sweep == sweep) & (runs.job == job) & np.isclose(runs.lr, lr)].es_kl.mean()
+
+    panels = [(f"L1__H1__{pe}", 0, "(a) 1-layer, 1 head", "L1", True), (f"loopL1_K2__H1__{pe}", 0, "(b) looped: pass 1", "loopL1", False),
+              (f"loopL1_K2__H1__{pe}", 1, "(c) looped: pass 2", "loopL1", True), (f"L1__H2__{pe}", 0, "(d) 1-layer, 2 heads", "L1", True)]
+    fig, axes = plt.subplots(1, len(panels), figsize=(W2, 1.85), sharey=True)
+    offs = np.arange(max_offset + 1)
+    for ax, (job, site, title, fam, show_kl) in zip(axes, panels):
+        g = d[(d.job == job) & (d.site == site) & (d.offset <= max_offset)]
+        A = g.pivot_table(index=["seed", "head"], columns="offset", values="attention")      # rows: (seed, head)
+        n_heads = g["head"].nunique()
+        # heads are exchangeable across seeds: order them within a seed by their attention to the farther parent
+        order = A[parents[-1]].groupby("seed").rank(ascending=False, method="first").astype(int) - 1
+        for p in parents:
+            ax.axvspan(p - 0.5, p + 0.5, color=OI["grey"], alpha=0.18, lw=0, zorder=0)
+        width = 0.8 / n_heads
+        for h in range(n_heads):
+            Y = A[order == h].to_numpy()
+            m = Y.mean(0)
+            ax.bar(offs + (h - (n_heads - 1) / 2) * width, m, width=width, color=FAMILY[fam]["color"], alpha=1.0 if h == 0 else 0.45,
+                   yerr=[m - Y.min(0), Y.max(0) - m], error_kw=dict(lw=0.6, capsize=1.2, capthick=0.6, ecolor="black"), zorder=2)
+        if show_kl:
+            ax.text(0.97, 0.97, f"excess KL {es_kl(job):.2f}", transform=ax.transAxes, ha="right", va="top", fontsize=6)
+        ax.set_title(title, loc="left")
+        ax.set_xticks(offs)
+        ax.set_xlabel("positions back")
+        ax.set_ylim(0, 1.25)          # head room above the bars for the annotation
+        ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    axes[0].set_ylabel("attention weight")
+    h = [Patch(fc=OI["grey"], alpha=0.18, lw=0, label="parents of the next token"),
+         Patch(fc=FAMILY["L1"]["color"], label="1-layer"), Patch(fc=FAMILY["loopL1"]["color"], label="looped L1, $K=2$ (one head)"),
+         Patch(fc=FAMILY["L1"]["color"], alpha=0.45, label="second head")]
+    fig.legend(handles=h, loc="outside lower center", ncol=4, columnspacing=1.2, handlelength=1.4, fontsize=6)
+    save(fig, "fig7_head_budget")
+
+
+FIGS = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6, "fig7": fig7}
 
 
 def main():

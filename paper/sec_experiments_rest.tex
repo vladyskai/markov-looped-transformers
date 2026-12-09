@@ -1,3 +1,10 @@
+% ============================================================================ Fixed chains
+\section{Two fixed chains: a plateau and a budget of lookups}
+\label{sec:fixed}
+
+In the in-context regime a single layer fails because it cannot compose two lookups. Two fixed chains show other
+ways in which one layer can be limited, and what a second pass of the same block does about each.
+
 % ============================================================================ Regime 0
 \subsection{The binary chain of Makkuva et al.: a plateau that a second pass shortens}
 \label{sec:regime0}
@@ -66,7 +73,7 @@ population loss of a simplified one-layer model, and finite-batch AdamW on the f
 it.
 
 % ============================================================================ Regime A
-\subsection{A fixed higher-order chain: one layer suffices, and compute accelerates memorisation}
+\subsection{A fixed higher-order chain: a budget of lookups, not of depth}
 \label{sec:regimea}
 
 Regime A asks a different question: does depth, untied or looped, help a model to generalise a \emph{rule} from a
@@ -152,6 +159,20 @@ used here for memorisation capacity, not for the rule.
   \input{tables/regime_a_heads}
 \end{table}
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig7_head_budget.pdf}
+  \caption{One head, two lookups (head-budget diagnostic, RoPE, early-stopped models). Mean attention weight as a
+  function of how many positions back a head looks; bars are means over \res{Ah.n_seeds} seeds, whiskers the minimum
+  and maximum. The two parents of the next token are $\res{A_heads.lag.near_offset}$ and
+  $\res{A_heads.lag.far_offset}$ positions back (grey). \textbf{(a)} A one-head $1$-layer model reads the nearer
+  parent only. \textbf{(b, c)} The same block applied twice: the head looks $\res{A_heads.lag.relay_offset}$
+  positions back at the first pass and $\res{A_heads.lag.near_offset}$ at the second, which relays the farther
+  parent through the position of the nearer one. \textbf{(d)} With two heads a $1$-layer model reads one parent
+  with each. Insets: excess KL to the true kernel on the test set.}
+  \label{fig:heads}
+\end{figure}
+
 \paragraph{A head budget, and how looping relaxes it.} The chain above needs a single lookup, so it cannot show
 whether a weight-tied block can serve several. We therefore moved the nearer parent into the past (lags
 $\res{Ah.lag1}$ and $\res{Ah.lag2}$; \Cref{app:details}), so that two tokens have to be fetched, at
@@ -163,7 +184,8 @@ one gets \res{A_heads.L1__H1__rope.lag.site1.far}), and the excess KL of \res{A_
 of a predictor that knows this parent only (\res{Ah.oracle.lag1.all}). The same one-head block applied twice
 reaches \res{A_heads.loopL1_K2__H1__rope.es.all} (lower than the $1$-layer model in every seed, paired
 $p=$ \res{A_heads.loopL1_K2__H1__rope.es.p_vs_L1}), no worse than the one-head $2$-layer model with twice the
-parameters (\res{A_heads.L2__H1__rope.es.all}). The attention patterns show how. In
+parameters (\res{A_heads.L2__H1__rope.es.all}). The attention patterns show how
+(\Cref{fig:heads}). In
 \res{A_heads.loopL1_K2__H1__rope.lag.site1.n_relay} seeds the head attends $\res{A_heads.lag.relay_offset}$
 positions back at the first iteration (\res{A_heads.loopL1_K2__H1__rope.lag.site1.relay} of its attention) and
 $\res{A_heads.lag.near_offset}$ position back at the second (\res{A_heads.loopL1_K2__H1__rope.lag.site2.near}); it
