@@ -3651,7 +3651,7 @@
  "compute.n_jobs_total": 199,
  "compute.n_runs_total": 4340,
  "compute.n_sweeps": 12,
- "compute.total_gpu_hours": 13.627362520416629,
+ "compute.total_gpu_hours": 13.554906770194398,
  "constr.err10": 0.00781621176961994,
  "constr.err30": 4.883946025380226e-11,
  "constr.onehead.err10": 0.0028682849580257685,
@@ -6403,5 +6403,6 @@
  "repl.n_escape_flips": 0,
  "repl.n_runs": 720,
  "repl.pe.max_abs_diff": 0.0,
- "repl.q99_abs_diff": 0.0
+ "repl.q99_abs_diff": 0.0,
+ "robust.pe.max_abs_gap": 0.0010545703224240435
 }

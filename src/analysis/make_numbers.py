@@ -734,6 +734,11 @@ def robust_numbers(N: Numbers, out: Path):
 def robust_derived(N: Numbers):
     """Derived quantities of the robustness sweeps (needs robust_numbers)."""
     R = N.raw
+    # largest looped-unrolled difference at equal depth over the variations that have positional encodings
+    gaps = [R[k] for k in ("B_sparse.max_abs_gap", "B_T256_a10.max_abs_gap", "B_T256_a02.max_abs_gap", "B_heads.max_abs_gap",
+                           "B_postln.max_abs_gap", "B_sparse_pe.learned.max_abs_gap") if k in R]
+    if gaps:
+        N.put("robust.pe.max_abs_gap", max(gaps), fnum(max(gaps)))
     if "B_nope_diag.L4__H4.kl" in R:
         c = cfg("B_nope_diag")
         diag = {a["name"]: a for a in c["axes"]["diag"]}
@@ -945,6 +950,9 @@ def check_claims(N: Numbers):
             "sparse prior, NoPE: looped worse than unrolled in all three variants": R["B_sparse_pe.none.n_gap_looped_worse"] == R["B_sparse_pe.none.n_gap_tests"],
             "sparse prior: all looped runs escape with every positional scheme": same(R["B_sparse_pe.loop.esc_all"]),
         })
+    claims["main setting: looped-unrolled gap below 1e-3 with positional encodings"] = max(R["B_main.rope.max_abs_gap"], R["B_main.learned.max_abs_gap"]) < 1e-3
+    if "robust.pe.max_abs_gap" in R:
+        claims["variations with positions: looped-unrolled gap below 2e-3"] = R["robust.pe.max_abs_gap"] < 2e-3
     variations = [s for s in ("B_sparse", "B_T256_a10", "B_T256_a02", "B_heads", "B_sparse_pe", "B_nope_diag") if f"{s}.loop.esc_all" in R]
     if variations:
         claims["variations: every looped run escapes (all but post-LN)"] = all(same(R[f"{s}.loop.esc_all"]) for s in variations)

@@ -13,7 +13,8 @@ many past tokens as it has heads, and a one-head block applied twice fetches two
 these cases does the remedy require a second set of weights. With respect to the
 questions of \Cref{sec:intro}: (Q1) yes, in every run with positional encodings in the main setting, and in every variation of
 \Cref{sec:robust} except one post-LayerNorm configuration at the smallest learning rate; (Q2) at equal depth the loss gap
-is below $10^{-3}$ nats with positional encodings, at $1/K$ of the parameters and equal compute; (Q3) the circuit
+is below $10^{-3}$ nats with positional encodings in the main setting and at most \res{robust.pe.max_abs_gap} in the
+variations, at $1/K$ of the parameters and equal compute; (Q3) the circuit
 is the same composition of a previous-token and an induction head, implemented by re-using heads in different
 roles; (Q4) looped and unrolled models extrapolate alike in length, and looped models do not extrapolate in the
 number of iterations.
@@ -38,7 +39,7 @@ fixed point, so running it longer hurts unless the training procedure varies the
 
 \paragraph{Limitations.} (i) \emph{Synthetic scope.} The data are first-order chains over $V=\res{B.V}$ symbols (in
 context), a binary chain and one sparse higher-order chain, and the models have width $\res{hp.d}$ and
-$\res{hp.heads}$ heads. The two-hop structure is the simplest instance of composition; tasks that need many distinct
+one to four heads. The two-hop structure is the simplest instance of composition; tasks that need many distinct
 circuits at once may exhaust a tied block where they would not exhaust a stack, and nothing here measures that.
 (ii) \emph{Statistics.} We use \res{hp.n_seeds} seeds per configuration (\res{R0.n_seeds} in Regime 0); with
 \res{hp.n_seeds} paired seeds an exact permutation test cannot go below $p=2^{-\res{hp.n_seeds}}$, and the smaller

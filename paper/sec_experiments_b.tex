@@ -65,8 +65,8 @@ the main sweep \res{B_main.n_diverged} diverged.
 \Cref{fig:dynamics} and \Cref{tab:main} give the main result. \textbf{(i) The single-layer limitation reproduces.}
 With any positional scheme the $1$-layer transformer ends at an excess KL of
 \res{B_main.L1__rope.kl} (RoPE), \res{B_main.L1__learned.kl} (learned) and \res{B_main.L1__none.kl} (NoPE), against
-\res{B_main.oracle.ic_unigram} for the in-context unigram predictor: none of its \res{B_main.L1.esc_all} runs (all
-positional schemes, learning rates and seeds) escapes, and the best single run reaches \res{B_main.L1.best_run}.
+\res{B_main.oracle.ic_unigram} for the in-context unigram predictor: no run escapes (\res{B_main.L1.esc_all} over all
+positional schemes, learning rates and seeds), and the best single run reaches \res{B_main.L1.best_run}.
 For NoPE this is not an optimisation failure: the trained models sit
 within $\res{B_main.L1__none.above_floor}$ nats of the information-theoretic floor of \Cref{cor:floor}
 (\res{floor.a1.freq.lo}--\res{floor.a1.freq.hi}), so they have essentially learned the best predictor that a

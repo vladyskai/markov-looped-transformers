@@ -14,7 +14,9 @@ Checks (each prints PASS/FAIL; exit code 1 if any fails):
   6. bib       every \\cite key exists in references.bib and every entry is cited.
   7. provenance every results/*/*/final.json carries a code hash that equals the hash of the
                training code at some commit of this repository; no run diverged silently.
-  8. git       the working tree is clean.
+  8. complete  every job of every sweep in configs/ has a result, all from the current training code.
+  9. progress  the milestone sections of PROGRESS.md are identical to a regeneration and all gates pass.
+ 10. git       the working tree is clean.
 
     python -m src.analysis.audit [--skip-figures]
 """
@@ -201,6 +203,33 @@ def check_provenance():
            f"{n} jobs, {len(hashes)} code versions: " + ", ".join(f"{h}@{known.get(h, '?')[:7]} ({len(s)} sweeps)" for h, s in hashes.items())
            + (f"; unknown: {unknown[:5]}" if unknown else ""))
     report("diverged runs are reported, not hidden", True, f"{diverged} diverged members in total (counted in results/summary/runs.parquet)")
+    # completeness: every job of every sweep in configs/ has a result, and all of them come from the current training code
+    from ..train import code_hash, expand_jobs, load_sweep
+    missing = []
+    for cfg in sorted((ROOT / "configs").glob("*.yaml")):
+        for j in expand_jobs(load_sweep(str(cfg))):
+            if not (ROOT / "results" / cfg.stem / j["name"] / "final.json").exists():
+                missing.append(f"{cfg.stem}/{j['name']}")
+    report("every job of every sweep in configs/ has a result", not missing, f"{len(missing)} missing" + (f": {missing[:4]}" if missing else ""))
+    current = code_hash()
+    stale = sorted(sw for h, sws in hashes.items() if h != current for sw in sws)
+    report("all results were produced by the current training code", not stale, f"code hash {current}" + (f"; other versions in: {stale}" if stale else ""))
+
+
+def check_progress():
+    """PROGRESS.md: the generated milestone sections are up to date and every milestone gate passes."""
+    from .progress_md import BEGIN, END, gates, render
+    R = json.loads((PAPER / "numbers.json").read_text(encoding="utf-8"))
+    try:
+        new = render(R)
+    except KeyError as e:
+        report("PROGRESS.md milestone sections identical to regeneration", False, str(e))
+        return
+    s = (ROOT / "PROGRESS.md").read_text(encoding="utf-8")
+    cur = s[s.index(BEGIN) + len(BEGIN):s.index(END)]
+    report("PROGRESS.md milestone sections identical to regeneration", cur.strip() == new.strip())
+    failed = [f"{m}: {c}" for m, crit in gates(R).items() for c, ok in crit if not ok]
+    report("milestone gates M0-M3 pass", not failed, "; ".join(failed)[:300])
 
 
 def check_git():
@@ -219,6 +248,7 @@ def main():
     check_figures(args.skip_figures)
     check_latex()
     check_provenance()
+    check_progress()
     if not args.skip_git:
         check_git()
     print(f"\nAUDIT {'PASS' if all(results) else 'FAIL'}: {sum(results)}/{len(results)} checks passed")
