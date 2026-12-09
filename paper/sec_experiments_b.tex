@@ -157,7 +157,7 @@ circuit, a block with a single head should fail. It does not (\Cref{tab:robust})
 $K=2$ escapes the unigram solution in \res{B_heads.loopL1_K2__H1.esc_all} runs and reaches
 \res{B_heads.loopL1_K2__H1.kl}, against \res{B_heads.L2__H1.kl} for the one-head $2$-layer model (paired difference
 \res{B_heads.loopL1_K2__H1.gap}, $p=$ \res{B_heads.loopL1_K2__H1.gap_p}) and \res{B_heads.L1__H1.kl} for the
-one-head $1$-layer model, which stays at the unigram solution in all \res{B_heads.L1__H1.esc_all} runs. The single
+one-head $1$-layer model, which stays at the unigram solution (\res{B_heads.L1__H1.esc_all} runs escape). The single
 head has previous-token score \res{mech.B_heads.loopL1_K2__H1.site1.prev} at iteration $1$ and
 \res{mech.B_heads.loopL1_K2__H1.site2.prev} at iteration $2$, where its induction score is
 \res{mech.B_heads.loopL1_K2__H1.site2.ind}: one set of query--key weights performs both lookups. The dependence
@@ -167,3 +167,28 @@ attention lowers the induction score of the second to
 \res{mech.chance_induction}) and raises the excess KL to \res{mech.B_heads.loopL1_K2__H1.kl_without_P_pattern}.
 Four heads improve every model a little (\res{B_heads.loopL1_K2__H4.kl} looped, \res{B_heads.L2__H4.kl} unrolled)
 and leave the comparison unchanged.
+
+\paragraph{Placement of LayerNorm.} With post-LayerNorm blocks \citep{xiong2020layer} the selected models are
+unchanged: \res{B_postln.loopL1_K2.kl} for the looped block with $K=2$ against \res{B_postln.L2.kl} for the
+$2$-layer model, and the paired differences at equal depth stay below \res{B_postln.max_abs_gap}
+(\res{B_postln.n_gap_sig} of \res{B_postln.n_gap_tests} significant at the $0.01$ level). One difference from the
+pre-LN sweep is visible away from the selected learning rate. At the smallest learning rate
+(\res{B_postln.lr_min}) the post-LN looped block with $K=2$ has not left the unigram solution after
+\res{hp.steps} steps (\res{B_postln.loopL1_K2.lr_min.esc} seeds escape, excess KL
+\res{B_postln.loopL1_K2.lr_min.kl}), while the $2$-layer model and the looped blocks with $K\in\{4,6\}$ escape
+in every run at that learning rate; over all learning rates \res{B_postln.loop.esc_all} post-LN looped runs
+escape. We did not train this configuration longer and cannot say whether it is slow or stuck.
+
+\paragraph{Sparse prior.} With $\alpha=0.2$ the rows of the kernel are close to deterministic and the task is
+easier to do well on and harder to do optimally: the in-context unigram predictor has excess KL
+\res{B_sparse.oracle.ic_unigram}. All \res{B_sparse.loop.esc_all} looped runs escape, every looped
+configuration beats the $1$-layer model ($p\le$ \res{B_sparse.max_p_looped_vs_L1} over
+\res{B_sparse.n_looped_configs} configurations), and looped and unrolled models again agree at equal depth
+(largest difference \res{B_sparse.max_abs_gap}, \res{B_sparse.n_gap_sig} of \res{B_sparse.n_gap_tests}
+significant, the looped model nominally worse in \res{B_sparse.n_gap_looped_worse}). The single-layer limitation is
+weaker here. The $1$-layer model reaches \res{B_sparse.L1__rope.kl}, which is
+\res{B_sparse.L1__rope.frac_unigram} of the excess KL of the in-context unigram predictor
+(\res{B_main.L1__rope.frac_unigram} in the main setting) and therefore below our escape threshold
+(\res{B_sparse.rope.threshold}) in \res{B_sparse.L1.esc_all} of its runs. It remains far from the $2$-layer and the looped model, which reach \res{B_sparse.L2__rope.kl} and
+\res{B_sparse.loopL1_K2__rope.kl}. We kept the threshold as fixed in advance; by it, the $1$-layer model at
+$\alpha=0.2$ is not at the unigram solution, and what it computes instead we have not analysed.

@@ -677,6 +677,32 @@ def robust_numbers(N: Numbers, out: Path):
         l1 = r[r.arch == "L1"]
         if len(l1):
             N.put(f"{sweep}.L1.esc_all", f"{int(l1.escaped.sum())}/{len(l1)}")
+        # behaviour at the smallest learning rate of the grid (escape there is the slowest)
+        lr_min = r.lr.min()
+        N.put(f"{sweep}.lr_min", lr_min, sci(lr_min, 0))
+        for job, d in r[r.lr == lr_min].groupby("job"):
+            N.put(f"{sweep}.{job}.lr_min.esc", f"{int(d.escaped.sum())}/{len(d)}")
+            N.put(f"{sweep}.{job}.lr_min.kl", d.excess_kl.mean(), fnum(d.excess_kl.mean()))
+        # looped minus unrolled at equal depth, over all pairs of the sweep
+        g = tab[(tab.sweep == sweep) & tab.arch.str.startswith("loop") & tab.gap_unrolled.notna()]
+        if len(g):
+            N.put(f"{sweep}.max_abs_gap", g.gap_unrolled.abs().max(), fnum(g.gap_unrolled.abs().max()))
+            N.put(f"{sweep}.n_gap_tests", len(g)); N.put(f"{sweep}.n_gap_sig", int((g.gap_unrolled_p < 0.01).sum()))
+            N.put(f"{sweep}.n_gap_looped_worse", int((g.gap_unrolled > 0).sum()))
+        gl = tab[(tab.sweep == sweep) & tab.arch.str.startswith("loop") & tab.vsL1_p_t.notna()]
+        if len(gl):
+            N.put(f"{sweep}.max_p_looped_vs_L1", gl.vsL1_p_t.max(), sci(gl.vsL1_p_t.max()))
+            N.put(f"{sweep}.n_looped_configs", len(gl))
+    # 1-layer excess KL as a fraction of that of the in-context unigram predictor, per setting
+    o = load("oracles")
+    for sweep, group in ROBUST:
+        t = tab[(tab.sweep == sweep) & (tab.group == group) & (tab.arch == "L1")]
+        if not len(t):
+            continue
+        job0 = f"L1__{group}" if group != "default" else "L1"
+        v = o[(o.sweep == sweep) & (o.job == job0) & (o.set == "final") & (o.split == "test") & (o["mask"] == "all") & (o.oracle == "ic_unigram")].excess_kl.iloc[0]
+        frac = t.kl_mean.iloc[0] / v
+        N.put(f"{sweep}.{job0}.frac_unigram", frac, f"{100 * frac:.0f}\\%")
     cols = [(s, g) for s, g in ROBUST if have(s) and ((tab.sweep == s) & (tab.group == g)).any()]
     o = load("oracles")
     rows = []
@@ -859,6 +885,21 @@ def check_claims(N: Numbers):
                 R[f"{m1}.site1.prev"] > 0.5 > R[f"{m1}.site2.prev"] and R[f"{m1}.site2.ind"] > 0.5 > R[f"{m1}.induction_score_I_without_P"],
             "one head (Regime B): four heads improve looped and unrolled models":
                 R["B_heads.loopL1_K2__H4.kl"] < R["B_heads.loopL1_K2__H1.kl"] and R["B_heads.L2__H4.kl"] < R["B_heads.L2__H1.kl"],
+        })
+    if "B_postln.loopL1_K2.kl" in R:
+        claims.update({
+            "post-LN: no significant looped-unrolled difference at equal depth": R["B_postln.n_gap_sig"] == 0,
+            "post-LN: looped K=2 does not escape at the smallest learning rate, L2 and K=4,6 do":
+                R["B_postln.loopL1_K2.lr_min.esc"].startswith("0/") and all(same(R[f"B_postln.{j}.lr_min.esc"]) for j in ("L2", "loopL1_K4", "loopL1_K6")),
+        })
+    if "B_sparse.L1__rope.kl" in R:
+        claims.update({
+            "sparse prior: all looped runs escape": same(R["B_sparse.loop.esc_all"]),
+            "sparse prior: no significant looped-unrolled difference": R["B_sparse.n_gap_sig"] == 0,
+            "sparse prior: 1-layer below the escape threshold but far from L2 and looped":
+                R["B_sparse.L1__rope.kl"] < R["B_sparse.rope.threshold"] and R["B_sparse.L1__rope.kl"] > 5 * max(R["B_sparse.L2__rope.kl"], R["B_sparse.loopL1_K2__rope.kl"]),
+            "sparse prior: 1-layer closer to Bayes relative to the unigram predictor than in the main setting":
+                R["B_sparse.L1__rope.frac_unigram"] < R["B_main.L1__rope.frac_unigram"],
         })
     if "Ah.V" in R:
         h1 = lambda a, pe="rope": f"A_heads.{a}__H1__{pe}"

@@ -4,7 +4,7 @@ unigram distribution, whereas deeper models learn the transition kernel \citep{m
 whether what the deeper model adds is depth as \emph{parameters} or depth as \emph{computation}: does one
 weight-tied block applied $K$ times (a looped transformer) escape the unigram solution, and does it then compute
 as an unrolled $K$-layer transformer does? On in-context Markov chains, with the exact Bayes predictor as
-reference, the $1$-layer model stays at the in-context unigram solution in all \res{B_main.L1.esc_all} runs, and
+reference, the $1$-layer model stays at the in-context unigram solution (\res{B_main.L1.esc_all} runs escape), and
 for models without positional encodings we prove an information-theoretic floor that trained $1$-layer models
 reach to within $\res{B_main.L1__none.above_floor}$ nats. One block iterated twice escapes in every run and reaches
 an excess KL of \res{B_main.loopL1_K2__rope.kl} nats per token, against \res{B_main.L2__rope.kl} for the $2$-layer
