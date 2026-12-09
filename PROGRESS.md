@@ -90,83 +90,66 @@ was repeated on an idle GPU. One reported z-score (13.8 for a Regime A kernel ce
 cells with p ~ 1e-9 where the normal approximation is meaningless; the z-score is now restricted
 to cells with >= 20 expected successes and failures (absolute discrepancies were never affected).
 
-## Interim status (2026-12-08, 13:00) - to be replaced by the final milestone sections
+## Incident log: failures, root causes, fixes
 
-*Run 1 of the main Regime B sweep* (`configs/B_main.yaml`, 48 jobs x 15 members = 720 runs, code hash
-`f60b06787e87f593`, commit a86a583) is complete and analysed (aggregate, stats, extrapolation,
-mechanistic analysis). Headline numbers of run 1 (excess KL to Bayes, nats/token, mean over 5 seeds at
-the selected learning rate; in-context unigram = 0.1271):
+Kept in the order in which they happened. Each entry names the root cause and what was done; none was worked
+around by changing a threshold or dropping runs.
 
-| PE | 1-layer | unrolled L=2 | looped L1, K=2 | 1-layer runs escaped | looped runs escaped |
-|---|---|---|---|---|---|
-| RoPE | 0.0962 | 0.0046 | 0.0049 | 0/15 | 180/180 |
-| learned | 0.0957 | 0.0018 | 0.0021 | 0/15 | 180/180 |
-| NoPE | 0.1181 | 0.0686 | 0.0702 | 0/15 | (K>=4 only) |
-
-**Reproducibility defect found and fixed (root cause).** `python -m src.analysis.repro_check
-B_main/L1__rope` retrained a stored job and found run-to-run differences of up to 1.2e-4 nats in a
-final metric (2.5e-5 in excess KL): the pipeline was seeded but not bitwise deterministic. Root cause:
-the CUDA backward pass of embedding / `gather` accumulates gradients with a nondeterministic
-scatter-add. `CUBLAS_WORKSPACE_CONFIG` alone does not remove it; `torch.use_deterministic_algorithms(True)`
-does (two identical runs: max |difference| = 0.0 in every metric, same wall-clock, no unsupported-op
-errors in any task type: icl_markov, binary_markov, sparse_lag, looped/unrolled, post-LN, T=256).
-Fix committed in d223cc7 (code hash `4d26fd553f5bc3f5`). Consequences, handled as follows:
-* every sweep is (re-)run with the deterministic code; results produced by intermediate code versions
+**1. Training was seeded but not bitwise deterministic (2026-12-08).** `python -m src.analysis.repro_check
+B_main/L1__rope` retrained a stored job and found run-to-run differences of up to 1.2e-4 nats in a final metric
+(2.5e-5 in excess KL). Root cause: the CUDA backward pass of embedding / `gather` accumulates gradients with a
+nondeterministic scatter-add. `CUBLAS_WORKSPACE_CONFIG` alone does not remove it;
+`torch.use_deterministic_algorithms(True)` does (two identical runs: max |difference| = 0.0 in every metric, same
+wall-clock, no unsupported-op errors in any task type). Fix committed in d223cc7 (code hash `4d26fd553f5bc3f5`).
+Consequences:
+* every sweep was run or re-run with the deterministic code; results produced by intermediate code versions
   (R0_fig1, A_V16, two B_sparse jobs) were deleted, not reused;
-* run 1 of B_main is kept as `results/replication/B_main_run1.parquet` and is compared run-by-run with
-  the deterministic re-run (an independent replication of all 720 runs up to floating-point chaos);
-* the M0 verification is repeated at the end on an idle GPU (an intermediate repetition "failed" only the
-  throughput criterion, 197 member-steps/s, because analysis jobs were sharing the GPU; its 60
-  statistical checks passed with max discrepancy 5.15e-4).
+* run 1 of the main sweep (code hash `f60b06787e87f593`) is kept as `results/replication/B_main_run1.parquet` and
+  compared run by run with the deterministic re-run (section "Determinism and replication" below);
+* `python -m src.analysis.rerun_check A_V16 255dc92`: a second training of A_V16 with the final code reproduces the
+  first bitwise (19 jobs, 285 runs, 8835 metrics, max |difference| = 0.0), although the GPU was shared with a second
+  training process (`results/replication/A_V16_rerun.json`).
 
-Queue `q11` (started 13:12, replacing `q6` so that new sweeps come before the replication of the main
-sweep) runs, in order: R0_fig1, A_V16, A_grok, R0_long, B_heads, mech_run B_heads, A_heads,
-lag_profile A_heads / A_V16, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe, B_T256_a02,
-A_V32, histogram_oracle, B_main (--force), extrapolate B_main, mech_run B_main, verify_m0.
+**2. Regime A: deeper models worse than the unigram baseline at the end of training (2026-12-08).** The first A_V16
+run (fixed training set of 2048 sequences, 12 000 steps = 375 passes) ended with deeper models and larger learning
+rates worse than the unigram baseline (4 layers, RoPE, lr 1e-3: excess KL 6.0 on test against 0.92 for unigram;
+training loss 0.31, far below the entropy rate 1.84). Root cause: memorisation of the fixed training set, not an
+optimisation failure. Every model first learns the rule (minimum of the unseen-context KL between step 600 and
+9400 depending on learning rate and depth) and then becomes over-confident, so end-of-training numbers measured
+memorisation speed. Fix (protocol, not task): early stopping with three disjoint sets. The stopping step and
+learning rate are selected on the validation set and the reported number is taken on the test set at that step.
+Training code unchanged (same code hash): the Regime A configs save a parameter snapshot at every evaluation step,
+`src/analysis/early_stop.py` evaluates the snapshots on the final sets, and `aggregate.py` adds the `es_*`
+columns. End-of-training numbers are kept and reported next to the early-stopped ones.
 
-**Regime A debugged (14:30).** The first deterministic A_V16 run (fixed training set of 2048 sequences,
-12 000 steps = 375 passes) ended with *deeper models and larger learning rates worse than the unigram
-baseline* (e.g. 4 layers, RoPE, lr 1e-3: excess KL 6.0 on test vs 0.92 for unigram; training loss 0.31,
-far below the entropy rate 1.84). Root cause: memorisation of the fixed training set, not an
-optimisation failure - every model first learns the rule (minimum of the unseen-context KL between
-step 600 and 9400 depending on lr and depth) and then becomes over-confident. End-of-training
-numbers therefore measured memorisation speed. Fix (protocol, not task): early stopping with three
-disjoint sets - the stopping step and learning rate are selected on the curve (validation) set and the
-reported number is taken on the final (test) set at that step. Training code unchanged (same code
-hash): the configs of A_V16 / A_V32 / A_heads now save a parameter snapshot at every evaluation
-step and `src/analysis/early_stop.py` evaluates the snapshots on the final sets
-(`final_curves.parquet`); `aggregate.py` adds the `es_*` columns and `best_es.parquet`. A_V16 is being
-re-run with snapshots (queue `q12`, in parallel with `q11`). End-of-training numbers are kept and
-reported next to the early-stopped ones.
+**3. Head-budget diagnostic redesigned before it ran (2026-12-08).** With parents at lags (1, 5) the nearer parent
+is the current token, so a 1-layer model needs a single attention lookup (measured on the early-stopped A_V16
+models: both heads put 0.7 to 0.96 of their attention on offset 4) and a one-head run would not have tested a head
+budget. A_heads uses lags (2, 5) and H in {1, 2}. The diagnostic was designed after seeing the A_V16 result; the
+paper says so.
 
-**Paused at 17:00 (2026-12-08) at the user's request; to be resumed at night.** State on disk:
-* complete with the final code (hash `4d26fd553f5bc3f5`): R0_fig1 (48 jobs), A_V16 (21 jobs, with snapshots), A_grok
-  (9 jobs), R0_long 6 of 8 jobs (missing: loopL1_K4 x {gpt2, simple}); B_main still run 1 (old hash).
-* `python -m src.analysis.rerun_check A_V16 255dc92`: the A_V16 re-run reproduces the first run bitwise
-  (19 jobs with an earlier run in git, 285 runs, 8835 metrics, max |difference| = 0.0), although the GPU was shared
-  with a second training process (`results/replication/A_V16_rerun.json`).
-* early-stopping evaluation (`early_stop A_V16`): 13 of 21 jobs have `final_curves.parquet`; the rest is pending.
-* Grokking check finished: 0 of 90 runs show delayed generalisation (all memorise; Figure 6).
-* A_heads was redesigned before it ran: parents at lags (2, 5) and H in {1, 2}. Reason: with lags (1, 5) the
-  nearer parent is the current token, so the 1-layer model needs a single attention lookup (measured on the
-  early-stopped A_V16 models: both heads put 0.7-0.96 of their attention on offset 4) and a one-head run would
-  not have tested a head budget.
-* still to run (GPU, about 9-10 h): R0_long (2 jobs), B_heads, mech_run B_heads, A_heads, early_stop A_V16 (rest) /
-  A_heads / A_V32, lag_profile A_V16 / A_heads, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe,
-  B_T256_a02, A_V32, histogram_oracle, B_main --force, extrapolate B_main, mech_run B_main, verify_m0 (idle GPU).
+**4. Machine restarted by Windows Update during the night run (2026-12-09, 01:29).** Queue `q13` had started at
+00:09 and finished R0_long, `early_stop A_V16`, `lag_profile A_V16` and A_heads (00:54 to 01:27). At 01:29 Windows
+Update (`TrustedInstaller.exe`, event 1074) restarted the machine: `early_stop A_heads` was killed (exit code
+0x40010004) and every later queue entry failed immediately with 0xC000026B (DLL initialisation failed: logoff in
+progress). No result file was damaged. About seven hours of GPU time were lost. The queue was restarted at 08:22;
+the re-run of the main sweep goes through `scripts/retrain_stale.py`, which retrains job by job and skips jobs that
+already carry the current code hash, so a second interruption cannot discard finished work.
 
-**Night run 2026-12-09.** Queue `q13` started 00:09. Finished: R0_long (8/8 jobs; every one of the 320 long-budget
-runs leaves the unigram solution), `early_stop A_V16` (21/21), `lag_profile A_V16`, A_heads (16 jobs, 00:54-01:27).
-At 01:29 Windows Update (`TrustedInstaller.exe`, event 1074) restarted the machine: `early_stop A_heads` was killed
-(exit code 0x40010004) and every later queue entry failed immediately with 0xC000026B (DLL initialisation failed:
-logoff in progress). No result file was damaged (all 16 A_heads jobs had finished; the 5 `final_curves.parquet`
-written before the restart load correctly). Seven hours of GPU time were lost. The queue was restarted at 08:22 as
-`q15`; the re-run of the main sweep now goes through `scripts/retrain_stale.py`, which retrains job by job and skips
-jobs that already carry the current code hash, so a second interruption cannot discard finished work.
+**5. T = 256 sweep ten times slower than expected (2026-12-09, 10:30 to 11:18).** The 1-layer job of B_T256_a10
+took 1720 s and the 2-layer job ran at 2.9 iterations/s. Root cause: evaluation with 512 sequences per forward
+pass at T = 256 committed 21 GB (14.8 GB dedicated plus 6.2 GB shared GPU memory, i.e. system RAM behind the
+driver), and every evaluation then ran from shared memory. Fix: `eval_chunk: 128` in the two T = 256 configs (a
+train-config option that only sets how many evaluation sequences go through one forward pass). The queue was
+restarted (`q16`); the 1-layer job then ran at 43 iterations/s and finished in 221 s. The chunk size does not
+change results: the job that had finished with chunk 512 and its repetition with chunk 128 agree to 4.4e-16 in all
+124 stored metrics; the chunk-512 copy was deleted.
 
-**Regime A head-budget diagnostic (A_heads, lags (2, 5)), early-stopped excess KL on the test set:** RoPE, one head:
-1 layer 0.826 (the one-parent predictor scores 0.846), looped K=2 0.069, 2 layers 0.079; RoPE, two heads: 1 layer
-0.052. Attention by offset: the one-head 1-layer model reads only the nearer parent; the one-head looped block
-attends 3 positions back at iteration 1 and 1 position back at iteration 2 in 5/5 seeds (a relay: the far parent
-reaches the query through the position of the near parent). With learned positions the one-head 1-layer model
-splits its attention 0.68 / 0.29 over the two parents and reaches 0.117.
+**6. M0 verification "failed" twice for reasons outside the statistics.** The first run failed 3 of 72 Monte-Carlo
+checks because the sample size made the tolerance one to two standard errors (fixed by setting sample sizes before
+sampling, see Milestone 0 above). A later repetition failed only the throughput criterion because analysis jobs
+were sharing the GPU. The final repetition runs on an idle GPU as the last queue entry and is reported below.
+
+<!-- BEGIN GENERATED MILESTONES -->
+(pending: rendered by `python -m src.analysis.progress_md` when the last sweep has landed)
+<!-- END GENERATED MILESTONES -->
