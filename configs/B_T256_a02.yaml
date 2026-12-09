@@ -3,7 +3,7 @@ name: B_T256_a02
 task: {type: icl_markov, V: 3, T: 256, alpha: 0.2}
 model: {d_model: 64, n_heads: 2, mlp_ratio: 4}
 train: {steps: 10000, batch_size: 32, eval_every: 100, warmup: 200, schedule: constant, grad_clip: 1.0, weight_decay: 0.0,
-  n_eval_curve: 512, n_eval_final: 4096}
+  n_eval_curve: 512, n_eval_final: 4096, eval_chunk: 128}  # eval_chunk: memory only (512 spills into shared GPU memory at T = 256)
 lrs: [0.0001, 0.0003, 0.001]
 seeds: [0, 1, 2, 3, 4]
 axes:
