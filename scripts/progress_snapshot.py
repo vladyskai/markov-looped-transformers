@@ -57,14 +57,14 @@ MILESTONES = [
      "60 statistical checks passed; the final repetition on an idle GPU is the last queue entry."),
     ("M1", "Single-layer collapse reproduced", "Passed",
      "1-layer stays at the in-context unigram solution in 0/45 runs; 2 layers escape in every run."),
-    ("M2", "Looped sweeps, efficiency, extrapolation", "Robustness sweeps running",
-     "Main sweep complete and analysed; the remaining robustness sweeps and the re-run of the main sweep with the final code are in the queue."),
+    ("M2", "Looped sweeps, efficiency, extrapolation", "Main re-run in progress",
+     "Main sweep and six of seven robustness sweeps analysed; the re-run of the main sweep with the final code is training, then the T = 256 sparse-prior sweep."),
     ("M3", "Mechanism and causal ablations", "Done, re-run queued",
      "Role switching measured and ablated; one-head tests done in both regimes; analysis repeats after the main re-run."),
     ("M4", "Figures from results only", "7 figures rendered",
      "All figures render from results/; final re-render and visual check after the last sweep."),
     ("M5", "Manuscript and audit", "Draft compiles",
-     "25-page draft with every number generated from results; the audit table below is re-run on each snapshot and must pass again after the last sweep."),
+     "26-page draft with every number generated from results; the audit table below is re-run on each snapshot and must pass again after the last sweep."),
 ]
 
 
