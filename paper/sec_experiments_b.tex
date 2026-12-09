@@ -179,7 +179,7 @@ pre-LN sweep is visible away from the selected learning rate. At the smallest le
 in every run at that learning rate; over all learning rates \res{B_postln.loop.esc_all} post-LN looped runs
 escape. We did not train this configuration longer and cannot say whether it is slow or stuck.
 
-\paragraph{Sparse prior.} With $\alpha=0.2$ the rows of the kernel are close to deterministic and the task is
+\paragraph{Sparse prior.} With $\alpha=\res{B.alpha_sparse}$ the rows of the kernel are close to deterministic and the task is
 easier to do well on and harder to do optimally: the in-context unigram predictor has excess KL
 \res{B_sparse.oracle.ic_unigram}. All \res{B_sparse.loop.esc_all} looped runs escape, every looped
 configuration beats the $1$-layer model ($p\le$ \res{B_sparse.max_p_looped_vs_L1} over
@@ -189,6 +189,16 @@ significant, the looped model nominally worse in \res{B_sparse.n_gap_looped_wors
 weaker here. The $1$-layer model reaches \res{B_sparse.L1__rope.kl}, which is
 \res{B_sparse.L1__rope.frac_unigram} of the excess KL of the in-context unigram predictor
 (\res{B_main.L1__rope.frac_unigram} in the main setting) and therefore below our escape threshold
-(\res{B_sparse.rope.threshold}) in \res{B_sparse.L1.esc_all} of its runs. It remains far from the $2$-layer and the looped model, which reach \res{B_sparse.L2__rope.kl} and
+(\res{B_sparse.rope.threshold}) in \res{B_sparse.L1.esc_all} of its runs. It is also well below the floor of
+\Cref{cor:floor} for this prior (\res{floor.a02.freq.lo}--\res{floor.a02.freq.hi}), so it uses positional
+information that no predictor based on frequencies has. It remains far from the $2$-layer and the looped model, which reach \res{B_sparse.L2__rope.kl} and
 \res{B_sparse.loopL1_K2__rope.kl}. We kept the threshold as fixed in advance; by it, the $1$-layer model at
-$\alpha=0.2$ is not at the unigram solution, and what it computes instead we have not analysed.
+$\alpha=\res{B.alpha_sparse}$ is not at the unigram solution, and what it computes instead we have not analysed.
+
+\paragraph{Longer sequences.} At $T=\res{B.Tlong}$ the picture of the main setting repeats (\Cref{tab:robust}): the
+$1$-layer model stays at the unigram solution (\res{B_T256_a10.L1.esc_all} runs escape, excess KL
+\res{B_T256_a10.L1__rope.kl} against \res{B_T256_a10.oracle.ic_unigram} for the in-context unigram predictor), all
+\res{B_T256_a10.loop.esc_all} looped runs escape, and the looped block with $K=2$ reaches
+\res{B_T256_a10.loopL1_K2__rope.kl} against \res{B_T256_a10.L2__rope.kl} for the $2$-layer model (largest paired
+difference at equal depth \res{B_T256_a10.max_abs_gap}, \res{B_T256_a10.n_gap_sig} of
+\res{B_T256_a10.n_gap_tests} significant).

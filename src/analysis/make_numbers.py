@@ -901,6 +901,13 @@ def check_claims(N: Numbers):
             "sparse prior: 1-layer closer to Bayes relative to the unigram predictor than in the main setting":
                 R["B_sparse.L1__rope.frac_unigram"] < R["B_main.L1__rope.frac_unigram"],
         })
+    if "B_T256_a10.L1__rope.kl" in R:
+        claims.update({
+            "T=256: no 1-layer run escapes, every looped run does": R["B_T256_a10.L1.esc_all"].startswith("0/") and same(R["B_T256_a10.loop.esc_all"]),
+            "T=256: no significant looped-unrolled difference": R["B_T256_a10.n_gap_sig"] == 0,
+        })
+    if "B_sparse.L1__rope.kl" in R and "floor.a02.freq.lo" in R:
+        claims["sparse prior: 1-layer RoPE model below the frequency-only floor"] = R["B_sparse.L1__rope.kl"] < R["floor.a02.freq.lo"]
     if "Ah.V" in R:
         h1 = lambda a, pe="rope": f"A_heads.{a}__H1__{pe}"
         claims.update({

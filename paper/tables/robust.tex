@@ -1,13 +1,13 @@
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Model & \shortstack{main} & \shortstack{$\alpha{=}0.2$} & \shortstack{$H{=}1$} & \shortstack{$H{=}4$} & \shortstack{post-LN} \\
+Model & \shortstack{main} & \shortstack{$\alpha{=}0.2$} & \shortstack{$T{=}256$} & \shortstack{$H{=}1$} & \shortstack{$H{=}4$} & \shortstack{post-LN} \\
 \midrule
-In-context unigram & $127.1$ & $279.9$ & $127.1$ & $127.1$ & $127.1$ \\
+In-context unigram & $127.1$ & $279.9$ & $138.5$ & $127.1$ & $127.1$ & $127.1$ \\
 \addlinespace[2pt]
-1-layer & $96.2\pm1.9$ & $120.7\pm2.0$ & $114.7\pm0.6$ & $90.7\pm3.3$ & -- \\
-Unrolled, $L=2$ & $4.6\pm0.6$ & $16.9\pm0.4$ & $6.4\pm0.9$ & $4.0\pm0.5$ & $4.2\pm0.6$ \\
-Looped L1, $K=2$ & $4.9\pm0.5$ & $17.3\pm1.1$ & $7.3\pm0.7$ & $4.2\pm0.5$ & $4.9\pm0.5$ \\
-Unrolled, $L=4$ & $3.6\pm0.3$ & $15.1\pm0.8$ & -- & -- & $3.5\pm0.3$ \\
-Looped L1, $K=4$ & $4.2\pm0.7$ & $15.8\pm1.1$ & $5.4\pm0.5$ & $3.9\pm0.5$ & $4.0\pm0.4$ \\
+1-layer & $96.2\pm1.9$ & $120.7\pm2.0$ & $108.3\pm4.4$ & $114.7\pm0.6$ & $90.7\pm3.3$ & -- \\
+Unrolled, $L=2$ & $4.6\pm0.6$ & $16.9\pm0.4$ & $3.0\pm0.3$ & $6.4\pm0.9$ & $4.0\pm0.5$ & $4.2\pm0.6$ \\
+Looped L1, $K=2$ & $4.9\pm0.5$ & $17.3\pm1.1$ & $3.4\pm0.5$ & $7.3\pm0.7$ & $4.2\pm0.5$ & $4.9\pm0.5$ \\
+Unrolled, $L=4$ & $3.6\pm0.3$ & $15.1\pm0.8$ & -- & -- & -- & $3.5\pm0.3$ \\
+Looped L1, $K=4$ & $4.2\pm0.7$ & $15.8\pm1.1$ & $3.0\pm0.5$ & $5.4\pm0.5$ & $3.9\pm0.5$ & $4.0\pm0.4$ \\
 \bottomrule
 \end{tabular}
