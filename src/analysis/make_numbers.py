@@ -754,6 +754,9 @@ def robust_derived(N: Numbers):
             N.put(f"B_sparse_pe.L1__{pe}.frac_unigram", frac, f"{100 * frac:.0f}\\%")
         r = R["B_sparse_pe.L1__learned.kl"] / max(R[f"B_sparse_pe.{a}__learned.kl"] for a in ("L2", "loopL1_K2", "loopL2_K2", "loopL3_K2"))
         N.put("B_sparse_pe.learned.L1_over_depth2", r, f"{r:.0f}")
+    if "B_T256_a02.L1__rope.kl" in R:
+        r = R["B_T256_a02.L1__rope.kl"] / max(R[f"B_T256_a02.{a}__rope.kl"] for a in ("L2", "loopL1_K2", "loopL2_K2", "loopL3_K2"))
+        N.put("B_T256_a02.L1_over_depth2", r, f"{r:.0f}")
 
 
 def replication_numbers(N: Numbers):
@@ -935,6 +938,16 @@ def check_claims(N: Numbers):
         claims.update({
             "T=256: no 1-layer run escapes, every looped run does": R["B_T256_a10.L1.esc_all"].startswith("0/") and same(R["B_T256_a10.loop.esc_all"]),
             "T=256: no significant looped-unrolled difference": R["B_T256_a10.n_gap_sig"] == 0,
+        })
+    if "B_T256_a02.L1__rope.kl" in R:
+        n_esc, n_all = (int(x) for x in R["B_T256_a02.L1.esc_all"].split("/"))
+        claims.update({
+            "T=256 sparse: every looped run escapes": same(R["B_T256_a02.loop.esc_all"]),
+            "T=256 sparse: no significant looped-unrolled difference": R["B_T256_a02.n_gap_sig"] == 0,
+            "T=256 sparse: some but not all 1-layer runs pass the threshold": 0 < n_esc < n_all,
+            "T=256 sparse: 1-layer is more than 5 times further from Bayes than depth 2": R["B_T256_a02.L1_over_depth2"] > 5,
+            "T=256 sparse: 1-layer closer to Bayes relative to the unigram predictor than in the main setting":
+                R["B_T256_a02.L1__rope.frac_unigram"] < R["B_main.L1__rope.frac_unigram"],
         })
     if "B_sparse.L1__rope.kl" in R and "floor.a02.freq.lo" in R:
         claims["sparse prior: 1-layer RoPE model below the frequency-only floor"] = R["B_sparse.L1__rope.kl"] < R["floor.a02.freq.lo"]

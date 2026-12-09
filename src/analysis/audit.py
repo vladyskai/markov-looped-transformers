@@ -49,15 +49,20 @@ def git(*a) -> str:
 
 
 # --------------------------------------------------------------------------- 1. numbers
+def text(p: Path) -> str:
+    """File content with platform-independent line endings (a checkout has LF, a regeneration on Windows CRLF)."""
+    return p.read_text(encoding="utf-8")
+
+
 def check_numbers():
     from .make_numbers import build
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         N = build(d)
-        same = (d / "numbers.tex").read_bytes() == (PAPER / "numbers.tex").read_bytes()
+        same = text(d / "numbers.tex") == text(PAPER / "numbers.tex")
         report("numbers.tex identical to regeneration from results/", same, f"{len(N.tex)} values")
         tabs = sorted(p.name for p in (d / "tables").glob("*.tex"))
-        diff = [t for t in tabs if not (PAPER / "tables" / t).exists() or (PAPER / "tables" / t).read_bytes() != (d / "tables" / t).read_bytes()]
+        diff = [t for t in tabs if not (PAPER / "tables" / t).exists() or text(PAPER / "tables" / t) != text(d / "tables" / t)]
         extra = [p.name for p in (PAPER / "tables").glob("*.tex") if p.name not in tabs]
         report("tables identical to regeneration", not diff and not extra, f"{len(tabs)} tables" + (f", differing {diff}, stale {extra}" if diff or extra else ""))
         report("qualitative claims hold", all(N.claims.values()), f"{len(N.claims)} claims")

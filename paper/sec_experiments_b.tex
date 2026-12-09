@@ -149,7 +149,7 @@ pre-clipping gradient norm, averaged over an evaluation interval, was \res{B_mai
   what its header names and nothing else; ``--'' marks a configuration that was not run.}
   \label{tab:robust}
   \small
-  \setlength{\tabcolsep}{4.5pt}
+  \setlength{\tabcolsep}{3.2pt}
   \input{tables/robust}
 \end{table}
 
@@ -221,7 +221,15 @@ $1$-layer model stays at the unigram solution (\res{B_T256_a10.L1.esc_all} runs 
 \res{B_T256_a10.loop.esc_all} looped runs escape, and the looped block with $K=2$ reaches
 \res{B_T256_a10.loopL1_K2__rope.kl} against \res{B_T256_a10.L2__rope.kl} for the $2$-layer model (largest paired
 difference at equal depth \res{B_T256_a10.max_abs_gap}, \res{B_T256_a10.n_gap_sig} of
-\res{B_T256_a10.n_gap_tests} significant).
+\res{B_T256_a10.n_gap_tests} significant). With the sparse prior at this length the picture of the sparse prior at
+the shorter length repeats instead. All \res{B_T256_a02.loop.esc_all} looped runs escape and agree with the
+$2$-layer model (\res{B_T256_a02.loopL1_K2__rope.kl} against \res{B_T256_a02.L2__rope.kl}; largest difference
+\res{B_T256_a02.max_abs_gap}, \res{B_T256_a02.n_gap_sig} of \res{B_T256_a02.n_gap_tests} significant, the looped
+model nominally worse in \res{B_T256_a02.n_gap_looped_worse}). The $1$-layer model reaches
+\res{B_T256_a02.L1__rope.kl}, which is \res{B_T256_a02.L1__rope.frac_unigram} of the excess KL of the in-context
+unigram predictor (\res{B_T256_a02.oracle.ic_unigram}): \res{B_T256_a02.L1.esc_all} of its runs are below the
+escape threshold, and it is about \res{B_T256_a02.L1_over_depth2} times further from Bayes than the models of
+depth $2$.
 
 \paragraph{The gap without positions at depth $4$.} In \Cref{sec:efficiency} the looped block without positional
 encodings was worse than the unrolled model at depth $4$ (\res{B_main.loopL1_K4__none.kl} against
