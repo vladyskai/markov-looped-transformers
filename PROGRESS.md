@@ -154,3 +154,19 @@ reported next to the early-stopped ones.
 * still to run (GPU, about 9-10 h): R0_long (2 jobs), B_heads, mech_run B_heads, A_heads, early_stop A_V16 (rest) /
   A_heads / A_V32, lag_profile A_V16 / A_heads, B_sparse, B_postln, B_nope_diag, B_T256_a10, B_sparse_pe,
   B_T256_a02, A_V32, histogram_oracle, B_main --force, extrapolate B_main, mech_run B_main, verify_m0 (idle GPU).
+
+**Night run 2026-12-09.** Queue `q13` started 00:09. Finished: R0_long (8/8 jobs; every one of the 320 long-budget
+runs leaves the unigram solution), `early_stop A_V16` (21/21), `lag_profile A_V16`, A_heads (16 jobs, 00:54-01:27).
+At 01:29 Windows Update (`TrustedInstaller.exe`, event 1074) restarted the machine: `early_stop A_heads` was killed
+(exit code 0x40010004) and every later queue entry failed immediately with 0xC000026B (DLL initialisation failed:
+logoff in progress). No result file was damaged (all 16 A_heads jobs had finished; the 5 `final_curves.parquet`
+written before the restart load correctly). Seven hours of GPU time were lost. The queue was restarted at 08:22 as
+`q15`; the re-run of the main sweep now goes through `scripts/retrain_stale.py`, which retrains job by job and skips
+jobs that already carry the current code hash, so a second interruption cannot discard finished work.
+
+**Regime A head-budget diagnostic (A_heads, lags (2, 5)), early-stopped excess KL on the test set:** RoPE, one head:
+1 layer 0.826 (the one-parent predictor scores 0.846), looped K=2 0.069, 2 layers 0.079; RoPE, two heads: 1 layer
+0.052. Attention by offset: the one-head 1-layer model reads only the nearer parent; the one-head looped block
+attends 3 positions back at iteration 1 and 1 position back at iteration 2 in 5/5 seeds (a relay: the far parent
+reaches the query through the position of the near parent). With learned positions the one-head 1-layer model
+splits its attention 0.68 / 0.29 over the two parents and reaches 0.117.

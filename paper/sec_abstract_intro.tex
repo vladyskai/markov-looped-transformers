@@ -17,7 +17,9 @@ circuit. The equivalence has limits: trained loops are calibrated to their train
 for more or fewer iterations, and without positional encodings unrolled models are better at equal compute. On
 the fixed binary chain of \citet{makkuva2025attention} the single-layer unigram solution appears only in the
 weight-tied, normalisation-free setting covered by their theory, where looped and $2$-layer models leave it
-sooner; on a fixed higher-order chain one layer already suffices, so depth is not the bottleneck there.
+sooner. On a fixed higher-order chain a single layer suffices if it has one head per parent; with one head it
+does not, and the same one-head block iterated twice does, because its head reads a different position at each
+iteration.
 \end{abstract}
 
 \section{Introduction}
@@ -91,5 +93,7 @@ are generated from logged results by a script, and training is bitwise reproduci
   block only because of role switching, which we test directly.
 \item \textbf{A replication with its boundary conditions} (\Cref{sec:regime0,sec:regimea}). On the binary chain of
   \citet{makkuva2025attention} we reproduce the single-layer unigram solution exactly where their analysis places
-  it, and we report honestly that on our fixed higher-order chain the $1$-layer model is not limited by depth.
+  it, as a plateau that every model eventually leaves. On a fixed higher-order chain the $1$-layer model is limited
+  by its number of heads, not by depth; a one-head looped block lifts that limit by doing its lookups at different
+  iterations. All models memorise the fixed training set when trained long enough, and none recovers from it.
 \end{itemize}
