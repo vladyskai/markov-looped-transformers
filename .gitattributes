@@ -1,0 +1,5 @@
+# LF everywhere: the provenance hash of the training code is computed on file bytes
+* text=auto eol=lf
+*.pdf binary
+*.parquet binary
+*.png binary
