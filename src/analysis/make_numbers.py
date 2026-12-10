@@ -153,14 +153,22 @@ def main_sweep_summary(N: Numbers, tab, stats, sweep="B_main"):
     N.put(f"{sweep}.max_p_perm_looped_vs_L1", loop.vsL1_p_perm.max(), f"{loop.vsL1_p_perm.max():.4f}")
     N.put(f"{sweep}.n_looped_sig", int((loop.vsL1_p_t < 0.01).sum()))
     # matched-learning-rate tests (no selection): worst p-value over all looped configs and learning rates
-    worst, n_tests, n_sig = 0.0, 0, 0
+    worst, n_tests, n_sig, ps = 0.0, 0, 0, []
     for group, g in stats.items():
         for arch, rec in g["archs"].items():
             if arch.startswith("loop"):
                 for lr, t in rec.get("vs_L1_matched_lr", {}).items():
-                    worst = max(worst, t["p_t"]); n_tests += 1; n_sig += t["p_t"] < 0.01
+                    worst = max(worst, t["p_t"]); n_tests += 1; n_sig += t["p_t"] < 0.01; ps.append(t["p_t"])
     N.put(f"{sweep}.matched_lr.n_tests", n_tests); N.put(f"{sweep}.matched_lr.n_sig", int(n_sig))
     N.put(f"{sweep}.matched_lr.max_p", worst, pval(worst))
+    # multiple-comparison corrections over all matched-lr tests (family-wise error rate)
+    ps = np.sort(np.asarray(ps)); m = len(ps)
+    holm = np.minimum(1.0, np.maximum.accumulate(ps * (m - np.arange(m))))   # Holm step-down adjusted p-values
+    bonf = np.minimum(1.0, ps * m)
+    N.put(f"{sweep}.matched_lr.max_p_holm", float(holm.max()), pval(float(holm.max())))
+    N.put(f"{sweep}.matched_lr.n_sig_holm", int((holm < 0.01).sum()))
+    N.put(f"{sweep}.matched_lr.max_p_bonferroni", float(bonf.max()), pval(float(bonf.max())))
+    N.put(f"{sweep}.matched_lr.n_sig_bonferroni", int((bonf < 0.01).sum()))
     for pe in PES:
         g = loop[(loop.group == pe) & loop.gap_unrolled.notna()]
         N.put(f"{sweep}.{pe}.max_abs_gap", g.gap_unrolled.abs().max(), fnum(g.gap_unrolled.abs().max()))
@@ -887,6 +895,9 @@ def check_claims(N: Numbers):
         "every looped run with positional encodings escapes": len(set(R["B_main.loop_pe.esc_all"].split("/"))) == 1,
         "all looped configs beat 1-layer at p < 0.01": R["B_main.n_looped_sig"] == R["B_main.n_looped_configs"],
         "all matched-lr tests significant": R["B_main.matched_lr.n_sig"] == R["B_main.matched_lr.n_tests"],
+        "all matched-lr tests significant after Holm correction": R["B_main.matched_lr.n_sig_holm"] == R["B_main.matched_lr.n_tests"],
+        "Bonferroni is at least as conservative as Holm": R["B_main.matched_lr.n_sig_bonferroni"] <= R["B_main.matched_lr.n_sig_holm"]
+            and R["B_main.matched_lr.max_p_bonferroni"] >= R["B_main.matched_lr.max_p_holm"],
         "significant RoPE gaps all have the looped model worse": R["B_main.rope.n_gap_sig_looped_worse"] == R["B_main.rope.n_gap_sig"],
         "1-layer NoPE is above the frequency floor": R["B_main.L1__none.klmin"] > R["floor.a1.freq.hi"],
         "2-layer and looped NoPE pass the 1-layer NoPE floor": max(R["B_main.L2__none.klmax"], R["B_main.loopL1_K2__none.klmax"]) < R["floor.a1.freq.lo"],

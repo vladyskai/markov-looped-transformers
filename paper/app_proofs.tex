@@ -43,7 +43,9 @@ The last claim combines this with \Cref{prop:unigram}.
 \end{proof}
 
 \begin{proof}[Proof of \Cref{prop:loop}]
-Let $\delta=Te^{-\beta}$. No component writes to the $\cur$ slot, so $\cur_t=e(x_t)$ in every iteration, and head A
+Let $\delta=Te^{-\beta}$ and take $\beta\ge\beta_0(T,K)$ such that $K\beta\delta\le1$ and $\beta\ge1$; such a
+$\beta_0$ exists because $\beta\delta=T\beta e^{-\beta}\to0$. Since $K\ge2$, this gives $2\beta\delta\le1$,
+$(K-1)\beta\delta\le1$ and $\delta\le\frac12$. No component writes to the $\cur$ slot, so $\cur_t=e(x_t)$ in every iteration, and head A
 adds the same vector $p_t$ to $\prev_t$ in every iteration: $p_0=e(x_0)=e(x_{-1})$ since position $0$ can only
 attend to itself, and for $t\ge1$ the weight on $j=t-1$ is $e^{\beta}/(e^{\beta}+t)\ge1-\delta$, so
 $p_t=(1-\varepsilon_t)e(x_{t-1})+\varepsilon_t r_t$ with $\varepsilon_t\le\delta$ and $r_t$ a probability vector.
@@ -61,8 +63,9 @@ in the same way after replacing $\beta$ by $(k-1)\beta$ in the factor. Hence the
 B satisfies $\|b^{(k)}_t-f_t\|_1\le2\big(\eta+e^{(k-1)\beta\delta}-1\big)$. After attention, $\out_t$ is a sum of
 $k-1$ probability vectors, so each coordinate is at most $k-1=\mathbf 1^\top\prev_t-1$, and the MLP subtracts
 $\mathrm{ReLU}$ of a non-positive vector, i.e.\ nothing. Therefore $\out^{(K)}_t=\sum_{k=2}^{K}b^{(k)}_t$ and
-$\|\out^{(K)}_t/(K-1)-f_t\|_1\le2\big(\eta+e^{(K-1)\beta\delta}-1\big)$. Take $\beta\ge\beta_0(T,K)$ such that
-$(K-1)\beta\delta\le1$ and $\beta\ge1$. Then $\eta\le eTe^{-\beta}$ and $e^{y}-1\le2y$ for $y\le1$ give
+$\|\out^{(K)}_t/(K-1)-f_t\|_1\le2\big(\eta+e^{(K-1)\beta\delta}-1\big)$. By the choice of
+$\beta$, $\eta=Te^{-\beta}e^{2\beta\delta}\le eTe^{-\beta}$, and $e^{y}-1\le2y$ for $y\le1$ with
+$y=(K-1)\beta\delta$ gives
 $2\big(\eta+e^{(K-1)\beta\delta}-1\big)\le2eTe^{-\beta}+4(K-1)T\beta e^{-\beta}\le c\,K\,T\beta e^{-\beta}$ with
 $c=2e+4$.
 \end{proof}

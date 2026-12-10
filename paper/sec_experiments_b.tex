@@ -80,7 +80,10 @@ have lower excess KL than the $1$-layer model of the same positional scheme in e
 $p\le$ \res{B_main.max_p_looped_vs_L1} for each; permutation $p=2^{-\res{hp.n_seeds}}$, its minimum), and the
 conclusion does not depend on learning-rate selection: at each of the three learning rates separately, all
 \res{B_main.matched_lr.n_sig} of \res{B_main.matched_lr.n_tests} paired tests give $p\le$
-\res{B_main.matched_lr.max_p}. With positional information every looped run escapes
+\res{B_main.matched_lr.max_p}. Corrected for all \res{B_main.matched_lr.n_tests} tests,
+\res{B_main.matched_lr.n_sig_holm} stay below $0.01$ with the Holm step-down procedure (largest adjusted
+$p=$ \res{B_main.matched_lr.max_p_holm}) and \res{B_main.matched_lr.n_sig_bonferroni} with the more conservative
+Bonferroni correction (largest corrected $p=\res{B_main.matched_lr.max_p_bonferroni}$). With positional information every looped run escapes
 (\res{B_main.loop_pe.esc_all} runs over all learning rates), and the worst of them has excess KL
 \res{B_main.loop_pe.worst_run}.
 
