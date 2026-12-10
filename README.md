@@ -5,7 +5,8 @@ Code, logged results and manuscript for the paper
 > **One Block, Two Passes: Looped Transformers Escape the Single-Layer Unigram Solution on Markov Chains**
 > Vladyslav Korenyak Kamyshan
 
-The paper is [`paper/main.pdf`](paper/main.pdf).
+The paper is [`paper/main.pdf`](paper/main.pdf), archived on Zenodo with the DOI
+[10.5281/zenodo.25042828](https://doi.org/10.5281/zenodo.25042828).
 
 ## What the study asks
 
