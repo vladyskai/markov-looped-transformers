@@ -1,0 +1,45 @@
+# Commit identifiers recorded in results/*/final.json come from the private development history.
+# The published history has the same content under new identifiers (only the committer e-mail differs).
+# recorded_identifier  published_identifier  subject
+bad5af9e72a32e5c9be5200bb5f93f68b3618eef b452fd4c85642e5b1547a6922846355d2bd4db4a Scaffold: Markov generators, exact oracles, looped/unrolled transformers, ensemble trainer, M0 verification
+4425d8b0987f3bb35a6d68664f8e6ae0a22d7fa6 3f95ae0a3c7bff47e084777c3175a4e5d8a8a6d3 Pin provenance per process; hash only training-relevant code; queue runner
+23880cb33b3be9c00d129b08dd43b6389b921f8a 7e8e623859774241ab549178c56e2d5bbb90a987 M0 verification results and progress log
+f5d8a55283cb78d6b3e3132f4ff466bb59e633bf 25f892255e5abe4e0179165afddd2848dcbc3c58 Regime A configs, T=256 configs, queue chaining
+96036f3c440eceb1cefb3b8eb7ff1f1b07dd1c38 6e89b29cb7b4091b56ee6a4edbfd4c2953654ab2 Model options for Regime 0 replication (no-bias, no-LN, ReLU), LR floor; mech runner; figure 1
+86a4f75ec89f0483002dfa5a1ac4d914f40416b6 8dd205f713b6e61ce9a48a1c6114fd9ff21c9c76 Regime 0 configs, stats script
+a86a583b20f2ad351cce74fe8770f497ff59b07a 4217337f5c8a09d1567c1be10b087f0b81172c2e B_main results, aggregate oracles, figures 2-3
+16a923c9b4360e3daf499fce3a6458b8d9152f92 51edb4ca7ef05ffbd157ba48aaac83ca6e2ffcdb Extrapolation + mechanistic results for B_main, histogram oracle, looped construction, figures 4-5 code, paper theory draft
+092cc5ab7c47e95d1de5673eb091d9af0d55a4f4 65cbdb5ef019cd4cb1d50f9d59421989204d3627 Numbers/table generator, eval chunking, mech summary
+d223cc7313e98c5f5ed07376e0bde2eb2eece38a c43db5f32020ad9ddff05c00486b711977fd0cf9 Bitwise-deterministic training (use_deterministic_algorithms), audit and repro scripts, paper drafts; archive first B_main run
+42f57025e13b97bf1cd679e3003918ac548e5fcc 3ff175d3f600076d3e9a993d64c4158cdcae42a4 Regime 0/A number and figure generators, theory unit tests, diagnostics configs, run_all.sh, paper intro/discussion drafts
+00303a34b019f3b621479d57974ced9f619ec949 55e30f439106553bee8234de4d295ee4875a783a Regime 0 short-budget results (deterministic code), single-head construction, Regime 0 text
+255dc92af729eaeeb20e81c9eb8bd97d89773f10 691e5f1668772a96c442658165963d7d2ffd96c2 Regime A early-stopping protocol (snapshots, early_stop.py, es_* columns), figures 2 and 5 redesign, paper drafts compile
+0d5dad70697e2b39364b3f8d2a235855b14ec22f 603fcc5836d2384d15c68babba209f8532f407be Pause at 17:00: A_V16 re-run with snapshots (bitwise identical), grokking check, A_heads redesign (lags 2,5), Regime A draft
+057f5ad7ec5c5aeeb6a4e80ec0b20aaadce932ac 35fa17967395d86eb82df6c02c52b54653248f3c Night run: R0_long complete (all runs escape), Regime A early-stopped numbers, lag-profile numbers, figure 1 in paper, plateau paragraph
+50b029a6b43a2db3e71649f7acb630132fd7aec5 1375d4eedad7a7c045b4ae4169216bc60bcb7b73 A_heads (lags 2,5; H in {1,2}): early-stopped results, lag profiles, relay/role-switching numbers, table and text; resumable retraining script; queue restart after OS reboot
+8ee22e69df0c32f187f81e2b960bb88d0d97a152 8ec21bf8466f61496df6bc1bdee16fd0e86ae8f4 Paper: Regime A statements in abstract, intro, discussion; progress notes on the reboot
+a3d64a4e53d819d35284bf8b39acb7f9aa0036e3 0ccfbfb4e83aa986be3c2ae0d77b0413678cc793 Figure 7 (head-budget attention profiles), fixed-chain section after mechanism/extrapolation
+97fc66cc50a780347d6a36df174229078f476661 d5a6f1f4fd6dc61076ae286cd0dc92bdd1411f0d B_heads results: robustness subsection (one head suffices), claims, audit fixes
+44941a16a844822914def621cfc783540dacbdd5 c35496189791d3a95cf54525bd84691dcb4efe50 Robustness: post-LN and sparse-prior results, per-lr and gap summary keys, claims
+f3c8f6644c8578263066f7704dc615656b3ee752 61a24f08f9b6035465ad80df953ca5ce53354fc6 T=256 configs: eval_chunk 128 (chunk 512 spilled into shared GPU memory; metrics identical to 4e-16), progress snapshot script
+4cd2de5dc88979ac1498f7fed2dcebc4ad04a934 708697d2acda7ede67620da22bcc072afcf15055 T=256 results, sparse-prior floor, robustness text and claims
+da284be72c4a7528e4902126831ed241f71e96df 9ff5d02a36d3885df76ed9cfad6bedcba8006f68 Progress snapshot wording
+17a0c182988753099ed5a5ee16507b2ca78ac853 ec64d740e23a1a87e49298bf83b420f9a9f1bc8a Robustness: sparse-prior positional sweep and no-position depth-4 diagnostic
+6b79c99ce9fa22bb37f55f2aa92c2a0dbd94f4b4 5d0aaa8d4bf86ab6ad4541ac1b45fcf3ed1a2bd1 Progress snapshot: milestone wording
+2b736d50afe15024ae902686a6b38e37580dab59 029f553264cd217e87d1c47e4e0a593cb09c252e PROGRESS.md: incident log and generator for the milestone sections
+836f8c35bb665fb07c016d94e8899f3e5dba60d9 cbd36c2f33aa22353e20595b5910bf37a7997a07 Figure files numbered as in the paper (head budget 6, grokking 7)
+600aa835898281a5227f7ed59d188257f1a6a18b f2abfd92fab091ce3c039c5bf7a9aec9165264c4 Audit: completeness, single code version and PROGRESS.md checks; discussion wording
+076c3184c924f34566e70751b48847849ad61ca1 aaeb1e556fdfa6f32545228dd4aee9bc7da7e86b run_all.sh: render the milestone report before the audit
+1b007e82046e2974a19b7c346e43581dd8b7b381 7c5a4b8fbf5995fb3b69d80e2f6848898fe9af3d Keep LF line endings on every platform (.gitattributes)
+799e00f91e1bdccf4b6a9429b349649ceb35dfd8 2dfcfe40d2caf83c4136cd844e6951dfaf47fbcc Main sweep re-run with the final deterministic code; replication comparison
+d9bbd371f19a86800133eb4736563bf348b8d67f 84fa8e65b1005cecde4c1abfbe5010a7ac06bcb6 Re-render figures from the re-run main sweep; dashboard wording
+8e6bdfcea52f83c8474976b50076ef0021cb8242 4c68164c970e1743100149a57d12d9ae49f885cd Extrapolation and mechanism analysis recomputed on the re-run main sweep
+2e634bc7d183b1dd60dbdb778f252cafb5c827e5 c132ab9f7ce355114bfc0546919f79f90d7fd446 Stop the queue at 16:45 as requested; first two T=256 sparse-prior jobs; resume script
+1daf286723526c68abbc2acf20053dbacdda1c97 6569ee046c02ec0249ed47229016255a90928d98 T=256 sparse-prior sweep: results, text, claims; progress log rendered
+46be3ca5197ee84660fcc6fd4fdb8dff1be47a34 1e072288d0e15c935d05c92e2cad7e0644bf5418 V=32 fixed-chain sweep, final Milestone-0 verification on an idle GPU, progress log
+12bcfab2d35cd4f9b989b1849c37d62bbdccbade 5bce894dc15a0a64ebb1cf4ee2314dbbd101d375 Final end-to-end run of run_all.sh; Milestone 4 and 5 sections of PROGRESS.md
+56d8d1702d48e4cf26c20e1ab4c96ac528ff5505 41d7029d47d8221a8fc14fea94da2fba11eca6bb Dashboard snapshot wording: all milestones passed
+ea93e7e085a87722fc939a2db44655890f1683b0 2fe680b2e426c760646657d3ecdcded505a311bb Dashboard snapshot reads both queue logs
+dceaad8a01943f7d04c82c3c3a4437dfd868d96a 490a753e862fa3f4ca6c69859ace54da8fc19981 Dashboard snapshot: restarted queue step counts from its restart
+dfe22df06a53c2eb8938e3822a75a2dd28aa2c58 b326ecdbb4914f00b3b78d095ab802457ce3a776 Paper: author name
+075372dddeb4aa7646bc3cc9cb0dad304a7aadfd 767b7d3f6222b014a43d30ed164669546c5b03ad AI-use statement in the paper, README, MIT licence

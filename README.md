@@ -60,6 +60,10 @@ PyTorch build.
 Every number in the paper is generated from `results/` by `src/analysis/make_numbers.py`, and
 `python -m src.analysis.audit` checks the manuscript against the results.
 
+Each result file records the commit it was trained at. Those identifiers come from the private development
+history; [`COMMIT_MAP.txt`](COMMIT_MAP.txt) maps them to the commits of this repository, which have the same
+content.
+
 ## Use of AI tools
 
 This study was carried out by an AI coding agent (Claude, by Anthropic, run through Claude Code) working
