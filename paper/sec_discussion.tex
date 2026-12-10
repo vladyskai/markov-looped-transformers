@@ -61,7 +61,7 @@ Because every model memorises the fixed training set, all Regime A numbers are e
 and the selected learning rate is often the smallest of the grid.
 
 \paragraph{Reproducibility.} Every number, table and figure in this paper is generated from logged results by
-scripts in the code release, and the build fails if a qualitative statement encoded there stops holding. Training
+scripts in the code release (\url{https://github.com/vladyskai/markov-looped-transformers}), and the build fails if a qualitative statement encoded there stops holding. Training
 is bitwise deterministic: re-running a configuration reproduces its metrics exactly. An earlier, not bitwise
 deterministic run of the complete main sweep (\res{repl.n_runs} runs) serves as an independent replication; its
 per-run excess KL differs from the reported one by at most \res{repl.max_abs_diff} nats (median

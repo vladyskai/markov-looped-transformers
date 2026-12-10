@@ -14,3 +14,4 @@ paper/*.fls
 paper/*.fdb_latexmk
 logs/
 paper/build.stdout
+arxiv/
